@@ -1,0 +1,1671 @@
+/*!
+ * 树下 · app.js
+ * Copyright (C) 2026 树下 contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * UI, routing and local-only interactions. No network requests.
+ */
+(function () {
+  'use strict';
+
+  var appEl = document.getElementById('app');
+  var modalRoot = document.getElementById('modal-root');
+  var toastEl = document.getElementById('toast');
+  var Core = window.ShuxiaCore;
+  var Store = window.ShuxiaStore;
+  var Art = window.ShuxiaArt;
+
+  if (!Core || !Store || !Art) {
+    if (appEl) appEl.innerHTML = '<section class="view-error glass"><h1>脚本没有完整加载</h1><p>请刷新页面；如果仍然失败，请确认所有 js 与 vendor 文件都已随站点一起部署。</p></section>';
+    return;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tiny helpers
+  // ---------------------------------------------------------------------------
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function errMsg(error) {
+    return (error && error.message) ? error.message : '出了点问题，请再试一次。';
+  }
+  function toast(message, isError) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.className = 'toast show' + (isError ? ' error' : '');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toastEl.className = 'toast'; }, 3200);
+  }
+  var toastTimer = 0;
+  var ticker = null;
+  var routeSeq = 0;
+  var posters = new Map();
+  var pendingConfirm = null;
+  var pendingImport = null;
+  var lastModalFocus = null;
+
+  function parseRoute() {
+    var raw = String(location.hash || '').replace(/^#\/?/, '');
+    var parts = raw.split('/');
+    if (!raw) return { name: 'home' };
+    if (parts[0] === 'tree' && parts[1]) return { name: 'tree', id: decodeURIComponent(parts[1]) };
+    if (parts[0] === 'invite' && parts[1]) return { name: 'invite', token: parts[1] };
+    if (parts[0] === 'compose' && parts[1]) return { name: 'compose', token: parts[1] };
+    if (parts[0] === 'write') return { name: 'write', id: parts[1] ? decodeURIComponent(parts[1]) : null };
+    if (parts[0] === 'result' && parts[1]) return { name: 'result', id: decodeURIComponent(parts[1]) };
+    if (parts[0] === 'outbox') return { name: 'outbox' };
+    return { name: 'notfound' };
+  }
+  function navigate(hash) {
+    if (location.hash === hash) renderRoute();
+    else location.hash = hash;
+  }
+  function siteUrl() {
+    try { return new URL('./', location.href).href; }
+    catch (e) { return location.origin + location.pathname; }
+  }
+  function inviteUrl(token) { return siteUrl() + '#/invite/' + token; }
+  function encodeHashPart(value) { return encodeURIComponent(String(value)); }
+
+  async function copyText(text) {
+    text = String(text);
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); return; } catch (e) { /* fall through */ }
+    }
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    if (!ok) throw new Error('复制失败，请手动选中文字后复制。');
+  }
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  function canvasBlob(canvas) {
+    return new Promise(function (resolve, reject) {
+      try {
+        canvas.toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(new Error('图片生成失败。'));
+        }, 'image/png');
+      } catch (e) { reject(e); }
+    });
+  }
+  async function downloadCanvas(canvas, filename) {
+    var blob = await canvasBlob(canvas);
+    downloadBlob(blob, filename);
+  }
+  async function shareCanvas(canvas, filename, text) {
+    try {
+      if (typeof navigator.share !== 'function') throw new Error('这个浏览器不支持直接分享，请长按或保存图片后发送。');
+      var blob = await canvasBlob(canvas);
+      var file = new File([blob], filename, { type: 'image/png' });
+      if (typeof navigator.canShare === 'function' && !navigator.canShare({ files: [file] })) {
+        throw new Error('这个浏览器不支持分享图片，请保存图片后发送。');
+      }
+      await navigator.share({ files: [file], title: '树下 · 一封冬日来信', text: text || '一封来自树下的信，请交给树主。' });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      toast(errMsg(e), true);
+    }
+  }
+  async function readFileText(file) {
+    if (file && typeof file.text === 'function') return file.text();
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('文件读不出来。')); };
+      reader.readAsText(file);
+    });
+  }
+  function formatExcerpt(text, limit) {
+    var chars = Array.from(String(text || ''));
+    return chars.length > limit ? chars.slice(0, limit).join('') + '…' : chars.join('');
+  }
+  function validateOwnerName(value) {
+    var name = Core.normalizeName(value);
+    if (!name) throw new Error('请先写下树主的名字。');
+    if (Core.codePointCount(name) > Core.MAX_NAME_CHARS || Core.utf8Length(name) > Core.MAX_NAME_BYTES) {
+      throw new Error('名字最多 ' + Core.MAX_NAME_CHARS + ' 个字符（' + Core.MAX_NAME_BYTES + ' 字节）。');
+    }
+    return name;
+  }
+  function formatCountdown(revealAt, now) {
+    var diff = Number(revealAt) - (now == null ? Date.now() : now);
+    if (!isFinite(diff)) return '—';
+    if (diff <= 0) return '已经可以拆开';
+    var total = Math.floor(diff / 1000);
+    var days = Math.floor(total / 86400);
+    var hours = Math.floor((total % 86400) / 3600);
+    var minutes = Math.floor((total % 3600) / 60);
+    var seconds = total % 60;
+    function pad(n) { return String(n).padStart(2, '0'); }
+    return (days > 0 ? days + ' 天 ' : '') + pad(hours) + ':' + pad(minutes) + ':' + pad(seconds);
+  }
+  function countdownHtml(revealAt) {
+    return '<div class="countdown-card"><span class="countdown-label">拆封倒计时 · 本机时间</span>' +
+      '<span class="countdown-value" data-countdown="' + esc(revealAt) + '">' + esc(formatCountdown(revealAt)) + '</span>' +
+      '<span class="countdown-note">拆封时刻按本机时间计算，不联网校时；到点前不会显示信的内容。</span></div>';
+  }
+  function stopTicker() {
+    if (ticker) { window.clearInterval(ticker); ticker = null; }
+  }
+  function startTicker(revealAt, onReveal) {
+    stopTicker();
+    var fired = false;
+    function tick() {
+      var now = Date.now();
+      var nodes = document.querySelectorAll('[data-countdown]');
+      for (var i = 0; i < nodes.length; i++) {
+        var ts = Number(nodes[i].getAttribute('data-countdown'));
+        nodes[i].textContent = formatCountdown(ts, now);
+      }
+      if (revealAt && !fired && now >= revealAt) {
+        if (onReveal && modalRoot.hidden) {
+          fired = true;
+          onReveal();
+        }
+      }
+    }
+    tick();
+    ticker = window.setInterval(tick, 1000);
+  }
+  function loadingHtml() {
+    return '<div class="view view-loading"><span class="spinner"></span>正在翻开雪地……</div>';
+  }
+  function errorView(title, message) {
+    return '<section class="view view-error glass"><p class="eyebrow">树下</p><h1>' + esc(title) + '</h1>' +
+      '<p>' + esc(message) + '</p><div class="button-row" style="justify-content:center"><a class="btn btn-ghost" href="#/">回到我的树</a></div></section>';
+  }
+  function miniTreeSvg() {
+    return '<svg class="mini-tree" viewBox="0 0 40 40" aria-hidden="true">' +
+      '<path d="M20 4l8 13h-5l7 11h-6l7 10H9l7-10H10l7-11H12L20 4z" fill="#e7c88f"/>' +
+      '<rect x="18" y="34" width="4" height="5" rx="1" fill="#8fbf9f"/></svg>';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Artwork: tree + ornaments
+  // ---------------------------------------------------------------------------
+  var ORN_SLOTS = [
+    [200, 122], [176, 160], [224, 164],
+    [156, 202], [242, 206], [200, 236],
+    [126, 272], [272, 276], [166, 296], [236, 300],
+    [98, 342], [302, 344], [146, 366], [254, 370], [200, 386],
+    [66, 412], [132, 420], [200, 406], [268, 420], [334, 412],
+    [100, 446], [166, 450], [234, 450], [300, 446]
+  ];
+  // Spread the first few letters across the tree instead of clustering at the top.
+  var ITEM_ORDER = [0, 12, 13, 8, 9, 20, 23, 16, 18, 6, 7, 21, 22, 3, 4, 14, 15, 19, 10, 11, 1, 2, 5, 17];
+  function ornSvg(id, cls) {
+    if (!Core.isOrnament(id)) id = 'ball';
+    return '<svg' + (cls ? ' class="' + esc(cls) + '"' : '') + ' viewBox="0 0 40 40" aria-hidden="true"><use href="#orn-' + id + '"></use></svg>';
+  }
+  function tierPath(apexY, baseY, halfW) {
+    var x = 200, w = halfW, b = baseY, t = apexY, h = b - t;
+    var d = 'M' + x + ' ' + t;
+    d += 'C' + (x + w * 0.22) + ' ' + (t + h * 0.32) + ' ' + (x + w * 0.72) + ' ' + (t + h * 0.72) + ' ' + (x + w) + ' ' + (b - 4);
+    d += 'Q' + (x + w * 0.78) + ' ' + (b - 28) + ' ' + (x + w * 0.52) + ' ' + (b - 11);
+    d += 'Q' + (x + w * 0.36) + ' ' + (b + 8) + ' ' + (x + w * 0.22) + ' ' + (b - 9);
+    d += 'Q' + (x + w * 0.08) + ' ' + (b - 27) + ' ' + x + ' ' + (b - 11);
+    d += 'Q' + (x - w * 0.08) + ' ' + (b - 27) + ' ' + (x - w * 0.22) + ' ' + (b - 9);
+    d += 'Q' + (x - w * 0.36) + ' ' + (b + 8) + ' ' + (x - w * 0.52) + ' ' + (b - 11);
+    d += 'Q' + (x - w * 0.78) + ' ' + (b - 28) + ' ' + (x - w) + ' ' + (b - 4);
+    d += 'C' + (x - w * 0.72) + ' ' + (t + h * 0.72) + ' ' + (x - w * 0.22) + ' ' + (t + h * 0.32) + ' ' + x + ' ' + t + 'Z';
+    return d;
+  }
+  function treeTierHtml(t) {
+    var yTop = t.top, yBase = t.base, hw = t.hw, h = yBase - yTop;
+    var d = tierPath(yTop, yBase, hw);
+    var veins = '<path d="M200 ' + (yTop + h * 0.42) + ' Q' + (200 + hw * 0.20) + ' ' + (yTop + h * 0.55) + ' ' + (200 + hw * 0.50) + ' ' + (yTop + h * 0.86) + '" fill="none"/>' +
+      '<path d="M' + (200 + hw * 0.10) + ' ' + (yTop + h * 0.34) + ' Q' + (200 + hw * 0.40) + ' ' + (yTop + h * 0.54) + ' ' + (200 + hw * 0.86) + ' ' + (yTop + h * 0.88) + '" fill="none"/>' +
+      '<path d="M200 ' + (yTop + h * 0.42) + ' Q' + (200 - hw * 0.20) + ' ' + (yTop + h * 0.55) + ' ' + (200 - hw * 0.50) + ' ' + (yTop + h * 0.86) + '" fill="none"/>' +
+      '<path d="M' + (200 - hw * 0.10) + ' ' + (yTop + h * 0.34) + ' Q' + (200 - hw * 0.40) + ' ' + (yTop + h * 0.54) + ' ' + (200 - hw * 0.86) + ' ' + (yTop + h * 0.88) + '" fill="none"/>';
+    var snow = '<path d="M200 ' + (yTop + 4) + ' C' + (200 + hw * 0.32) + ' ' + (yTop + h * 0.42) + ' ' + (200 + hw * 0.82) + ' ' + (yTop + h * 0.82) + ' ' + (200 + hw * 0.98) + ' ' + (yBase - 10) + '" fill="none"/>' +
+      '<path d="M200 ' + (yTop + 4) + ' C' + (200 - hw * 0.32) + ' ' + (yTop + h * 0.42) + ' ' + (200 - hw * 0.82) + ' ' + (yTop + h * 0.82) + ' ' + (200 - hw * 0.98) + ' ' + (yBase - 10) + '" fill="none"/>';
+    var lights = '<g class="tree-lights" fill="#f4d28f">' + (t.lights || []).map(function (p) {
+      return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (p[2] || 2.1) + '"' + (p[3] ? ' fill="' + p[3] + '"' : '') + '/>';
+    }).join('') + '</g>';
+    return '<g class="tree-tier">' +
+      '<path d="' + d + '" fill="' + t.grad + '" filter="url(#tierShadow)"/>' +
+      '<g class="tree-veins" fill="none" stroke="#c4e2ca" stroke-opacity="0.16" stroke-width="1.8" stroke-linecap="round">' + veins + '</g>' +
+      '<g class="tree-snow" fill="none" stroke="#eef5ea" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round">' + snow + '</g>' +
+      lights + '</g>';
+  }
+  function treeSvgHtml() {
+    var tiers = [
+      { top: 300, base: 468, hw: 168, grad: 'url(#treeTierGrad)', lights: [[92, 378, 2, ''], [308, 388, 2.2, '#f4eee0'], [144, 408, 2.1, ''], [256, 414, 2.3, ''], [200, 436, 2, '#f4eee0'], [120, 452, 2.1, ''], [280, 456, 2.2, '']] },
+      { top: 236, base: 402, hw: 140, grad: 'url(#treeTierGrad2)', lights: [[124, 300, 2, ''], [276, 312, 2.2, '#f4eee0'], [160, 332, 2.1, ''], [240, 352, 2.2, ''], [200, 370, 2, '#f4eee0']] },
+      { top: 172, base: 326, hw: 110, grad: 'url(#treeTierGrad)', lights: [[148, 236, 2.1, ''], [252, 244, 2.2, ''], [176, 282, 2, '#f4eee0'], [224, 290, 2.1, ''], [200, 310, 2.2, '']] },
+      { top: 120, base: 258, hw: 80, grad: 'url(#treeTierGrad2)', lights: [[168, 170, 2.1, ''], [232, 186, 2.2, '#f4eee0'], [200, 222, 2, '']] },
+      { top: 76, base: 192, hw: 52, grad: 'url(#treeTierGrad)', lights: [[200, 104, 2, '#f4eee0'], [184, 136, 2.1, ''], [216, 148, 2.2, '']] }
+    ];
+    var tiersHtml = tiers.map(treeTierHtml).join('');
+    return '<svg class="tree-svg" viewBox="0 0 400 520" role="img" aria-label="一棵挂着灯和祝福的圣诞树">' +
+      '<ellipse cx="200" cy="486" rx="156" ry="17" fill="rgba(0,0,0,0.4)"/>' +
+      '<ellipse cx="200" cy="490" rx="176" ry="18" fill="rgba(190,220,200,0.06)"/>' +
+      '<circle cx="200" cy="246" r="184" fill="url(#treeHalo)"/>' +
+      '<path d="M187 420 C190 444 184 470 176 482 Q200 492 224 482 C216 470 210 444 213 420Z" fill="url(#trunkGrad)"/>' +
+      '<path d="M192 450 Q198 462 194 478 M208 450 Q202 462 206 478" fill="none" stroke="#3d2b1c" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round"/>' +
+      tiersHtml +
+      '<g class="tree-star"><circle cx="200" cy="44" r="31" fill="url(#starGlow)"/><use href="#orn-star" x="170" y="14" width="60" height="60"></use></g>' +
+      '</svg>';
+  }
+  function buildTreeStage(items) {
+    var strings = [];
+    var ornaments = '';
+    function addString(x, y, size) {
+      var half = size === 'small' ? 14.8 : (size === 'tiny' ? 11.8 : 18.8);
+      var top = Math.max(54, y - 42);
+      strings.push('<line x1="' + x + '" y1="' + top + '" x2="' + x + '" y2="' + (y - half + 1) + '"></line>' +
+        '<circle cx="' + x + '" cy="' + top + '" r="1.7"></circle>');
+    }
+    function ornStyle(x, y) {
+      return '--x:' + (x / 4).toFixed(2) + '%;--y:' + (y / 5.2).toFixed(2) + '%';
+    }
+    var hasItems = Array.isArray(items) && items.length > 0;
+    if (!hasItems) {
+      var decoIds = ['bell', 'envelope', 'snowflake', 'candy', 'moon', 'pinecone', 'ball', 'bell'];
+      var decoSlots = [1, 4, 6, 9, 11, 14, 16, 22];
+      for (var d = 0; d < decoIds.length; d++) {
+        var s = ORN_SLOTS[decoSlots[d]];
+        var dSize = d % 2 ? 'small' : '';
+        addString(s[0], s[1], dSize);
+        ornaments += '<span class="ornament deco' + (dSize ? ' small' : '') + '" style="' + ornStyle(s[0], s[1]) + '">' +
+          ornSvg(decoIds[d]) + '</span>';
+      }
+    } else {
+      items.forEach(function (item, index) {
+        var slot = ORN_SLOTS[ITEM_ORDER[index % ITEM_ORDER.length]];
+        var cycle = Math.floor(index / ITEM_ORDER.length);
+        var x = slot[0] + (cycle > 0 ? ((cycle % 2 === 0 ? 1 : -1) * 8 * cycle) : 0);
+        var y = slot[1] + (cycle > 0 ? Math.min(14, 5 * cycle) : 0);
+        x = Math.max(38, Math.min(362, x));
+        y = Math.max(92, Math.min(460, y));
+        var size = index >= 24 ? 'tiny' : (items.length > 12 ? 'small' : '');
+        addString(x, y, size);
+        var name = item.name || '匿名朋友';
+        var label = item.sealed ? '一封还封着的信，来自 ' + name + '，点击查看' : name + ' 的信，点击拆开';
+        ornaments += '<button type="button" class="ornament' + (item.sealed ? ' is-sealed' : '') + (size ? ' ' + size : '') + '" style="' + ornStyle(x, y) + '" ' +
+          'data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" ' +
+          'aria-label="' + esc(label) + '">' + ornSvg(item.ornament) + '</button>';
+      });
+    }
+    var stringHtml = strings.length ? '<svg class="tree-strings" viewBox="0 0 400 520" aria-hidden="true">' + strings.join('') + '</svg>' : '';
+    return '<div class="tree-stage">' + treeSvgHtml() + stringHtml + ornaments + '</div>';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Modal management
+  // ---------------------------------------------------------------------------
+  function modalHead(title, eyebrow) {
+    return '<div class="modal-head"><div><p class="eyebrow">' + esc(eyebrow || '树下') + '</p><h2>' + esc(title) + '</h2></div>' +
+      '<button class="modal-close" type="button" data-action="close-modal" aria-label="关闭">×</button></div>';
+  }
+  function openModal(html, opts) {
+    opts = opts || {};
+    if (modalRoot.hidden) lastModalFocus = document.activeElement;
+    modalRoot.innerHTML = '<div class="modal-backdrop" data-action="close-modal"></div>' +
+      '<div class="modal-panel' + (opts.wide ? ' modal-wide' : '') + '" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div>';
+    modalRoot.hidden = false;
+    document.body.classList.add('modal-open');
+    var focusEl = modalRoot.querySelector('.modal-close') || modalRoot.querySelector('.modal-panel');
+    if (focusEl) { try { focusEl.focus({ preventScroll: true }); } catch (e) { focusEl.focus(); } }
+  }
+  function closeModal(skipFocus) {
+    if (modalRoot.hidden) return;
+    modalRoot.hidden = true;
+    modalRoot.innerHTML = '';
+    document.body.classList.remove('modal-open');
+    pendingConfirm = null;
+    if (!skipFocus && lastModalFocus && document.contains(lastModalFocus) && typeof lastModalFocus.focus === 'function') {
+      try { lastModalFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
+    lastModalFocus = null;
+  }
+  function openConfirm(options) {
+    pendingConfirm = options.onConfirm;
+    openModal(modalHead(options.title || '请确认', '请确认') +
+      '<p class="lead-small">' + esc(options.message) + '</p>' +
+      '<div class="button-row"><button class="btn ' + (options.danger ? 'btn-ghost danger' : 'btn-primary') + '" type="button" data-action="confirm-yes">' + esc(options.confirmText || '确定') + '</button>' +
+      '<button class="btn btn-text" type="button" data-action="close-modal">取消</button></div>');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Snow
+  // ---------------------------------------------------------------------------
+  function initSnow() {
+    var canvas = document.getElementById('snow');
+    if (!canvas || !canvas.getContext) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    var w = 0, h = 0, flakes = [], raf = 0;
+    function resize() {
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var count = Math.min(90, Math.max(26, Math.floor(w / 18)));
+      flakes = [];
+      for (var i = 0; i < count; i++) {
+        flakes.push({
+          x: Math.random() * w, y: Math.random() * h,
+          r: Math.random() * 1.7 + 0.45, speed: Math.random() * 0.32 + 0.12,
+          drift: Math.random() * 0.24 - 0.12, alpha: Math.random() * 0.45 + 0.16,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+    function frame(t) {
+      raf = window.requestAnimationFrame(frame);
+      ctx.clearRect(0, 0, w, h);
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.y += f.speed;
+        f.x += f.drift + Math.sin(t / 1600 + f.phase) * 0.08;
+        if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+        if (f.x < -6) f.x = w + 6; else if (f.x > w + 6) f.x = -6;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(231,236,224,' + f.alpha + ')';
+        ctx.fill();
+      }
+    }
+    function start() { if (!raf) raf = window.requestAnimationFrame(frame); }
+    function stop() { if (raf) { window.cancelAnimationFrame(raf); raf = 0; } }
+    resize();
+    start();
+    window.addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Home
+  // ---------------------------------------------------------------------------
+  async function routeHome(seq) {
+    var trees = await Store.getAllTrees();
+    var counts = await Promise.all(trees.map(function (t) { return Store.getMessages(t.id).then(function (m) { return m.length; }); }));
+    if (seq !== routeSeq) return;
+    document.title = '树下 · 把祝福挂上树';
+    var hasTrees = trees.length > 0;
+    var primary = hasTrees
+      ? '<a class="btn btn-primary" href="#/tree/' + esc(trees[0].id) + '">回到我的树</a>'
+      : '<button class="btn btn-primary" type="button" data-action="open-create">种下第一棵树</button>';
+    var secondary = hasTrees
+      ? '<button class="btn btn-ghost" type="button" data-action="open-create">再种一棵</button>'
+      : '<button class="btn btn-ghost" type="button" data-action="open-help">先看看它是怎么用的</button>';
+    var cards = trees.map(function (t, i) {
+      return '<a class="tree-card glass" href="#/tree/' + esc(t.id) + '">' +
+        '<div class="tree-card-top">' + miniTreeSvg() + '<span class="tree-card-name">' + esc(t.treeName) + '</span>' +
+        '<span class="badge">' + counts[i] + ' 封信</span></div>' +
+        '<p class="tree-card-owner">@' + esc(t.ownerName) + ' · ' + esc(t.sourceCode) + '</p>' +
+        '<p class="tree-card-code">种于 ' + esc(Core.formatLocalDateTime(t.plantedAt)) + '</p>' +
+        '<p class="tree-card-countdown">' + esc(formatCountdown(t.revealAt)) + '</p></a>';
+    }).join('');
+    var treeSection = hasTrees
+      ? '<section class="section"><div class="section-head"><h2>我的树</h2><span>' + trees.length + ' 棵本地树</span></div><div class="tree-grid">' + cards + '</div></section>'
+      : '';
+    var html =
+      '<div class="view">' +
+        '<section class="hero glass">' +
+          '<div class="hero-copy">' +
+            '<p class="eyebrow">SHUXIA · 树下</p>' +
+            '<h1>把祝福<br>挂在树上。</h1>' +
+            '<p class="lead">种一棵只属于你的圣诞树。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手挂上枝头。</p>' +
+            '<div class="hero-actions">' + primary + secondary + '<a class="btn btn-ghost" href="#/write">写一封</a></div>' +
+            '<p class="hero-note">不用等邀请：随时可以先「写一封」，信会先存在这台设备里；拿到树主的邀请链接后再选它寄出。收到邀请也可以直接在邀请页写。</p>' +
+          '</div>' +
+          '<div class="hero-art">' + buildTreeStage(null) + '</div>' +
+        '</section>' +
+        treeSection +
+        '<section class="section">' +
+          '<div class="section-head"><h2>它是怎么运作的</h2><span>三个阶段</span></div>' +
+          '<div class="how-grid">' +
+            '<article class="how-step glass"><span class="step-num">01</span><h3>种一棵树</h3><p>树和私钥在你的浏览器里生成，只存在这台设备上。</p></article>' +
+            '<article class="how-step glass"><span class="step-num">02</span><h3>把邀请发给朋友</h3><p>朋友打开链接或扫海报，写下一封寄给你的信，并封进一张贺卡。</p></article>' +
+            '<article class="how-step glass"><span class="step-num">03</span><h3>把信挂回树上</h3><p>朋友把生成的贺卡或密文字段发给你；你上传图片或粘贴字段，信就会出现在树上。</p></article>' +
+          '</div>' +
+        '</section>' +
+        '<section class="callout glass">' +
+          '<div><h3>把《树下》分享给朋友</h3><p>宣传海报上的二维码只编码本站地址；它由你的浏览器本地生成，不经过任何第三方，也不会写死域名。</p></div>' +
+          '<button class="btn btn-ghost" type="button" data-action="open-promo">生成宣传二维码</button>' +
+        '</section>' +
+      '</div>';
+    appEl.innerHTML = html;
+    startTicker();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Owner tree view
+  // ---------------------------------------------------------------------------
+  async function routeTree(seq, id) {
+    var tree = await Store.getTree(id);
+    if (seq !== routeSeq) return;
+    if (!tree) {
+      document.title = '找不到这棵树 · 树下';
+      appEl.innerHTML = errorView('这棵树不在这台设备上', '可能它是在另一个浏览器或设备里种下的，或者本地的站点数据被清除过。若你有备份文件，可以从顶部的「备份」里恢复。');
+      return;
+    }
+    var rawMessages = await Store.getMessages(id);
+    var items = [];
+    for (var i = 0; i < rawMessages.length; i++) {
+      var rec = rawMessages[i];
+      try {
+        var dec = await Core.decryptMessage({ tree: tree, field: rec.field });
+        items.push({
+          id: rec.id, treeId: tree.id, name: dec.senderName, ornament: dec.ornament,
+          text: dec.text, sentAt: dec.sentAt, receivedAt: rec.receivedAt, dec: dec
+        });
+      } catch (e) { /* skip unreadable local record */ }
+    }
+    if (seq !== routeSeq) return;
+    document.title = tree.treeName + ' · 树下';
+    var now = Date.now();
+    var sealedNow = now < tree.revealAt;
+    var stageItems = items.map(function (item) {
+      return { id: item.id, treeId: tree.id, name: item.name, ornament: item.ornament, sealed: sealedNow };
+    });
+    var letters = items.map(function (item) {
+      var name = item.name || '匿名朋友';
+      var excerpt = sealedNow ? '这封信还封着。到拆封时刻再来读。' : formatExcerpt(item.text, 78);
+      return '<button type="button" class="letter-card glass" data-action="open-letter" data-tree-id="' + esc(tree.id) + '" data-message-id="' + esc(item.id) + '">' +
+        ornSvg(item.ornament, 'letter-orn') +
+        '<span class="letter-main"><strong>' + esc(name) + '</strong>' +
+        '<span class="letter-time">' + (sealedNow ? '封存中' : '寄于 ' + esc(Core.formatLocalDateTime(item.sentAt))) + '</span>' +
+        '<span class="' + (sealedNow ? 'letter-sealed' : 'letter-excerpt') + '">' + (sealedNow ? '这封信还封着。到拆封时刻再来读。' : esc(excerpt)) + '</span></span></button>';
+    }).join('');
+    var inbox = items.length
+      ? '<div class="message-grid">' + letters + '</div>'
+      : '<div class="empty-state"><strong>树上还空着</strong>把邀请发给朋友，等他们把贺卡寄回来；导入后，信就会挂上枝头。</div>';
+    var invalidNote = rawMessages.length > items.length
+      ? '<p class="hint">有 ' + (rawMessages.length - items.length) + ' 条本地记录无法读取，已忽略。</p>' : '';
+    var revealHint = items.length && sealedNow
+      ? '<p class="hint">所有信都还封着。到 ' + esc(Core.formatLocalDateTime(tree.revealAt)) + ' 会自动解封；到点前不会显示正文。</p>' : '';
+    var html =
+      '<div class="view">' +
+        '<div class="view-top">' +
+          '<a class="back-link" href="#/">← 我的树</a>' +
+          '<div class="view-actions">' +
+            '<button class="btn btn-ghost btn-small" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">邀请朋友</button>' +
+            '<button class="btn btn-ghost btn-small" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">导入回信</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tree-layout">' +
+          '<section class="tree-panel glass">' + buildTreeStage(stageItems) + '<p class="tree-caption">点击挂饰，读一封信</p></section>' +
+          '<div class="tree-side">' +
+            '<section class="panel glass">' +
+              '<p class="eyebrow">你的树</p>' +
+              '<h1>' + esc(tree.treeName) + '</h1>' +
+              '<p class="owner-line">@' + esc(tree.ownerName) + '</p>' +
+              '<p class="meta">来源码 ' + esc(tree.sourceCode) + ' · 种于 ' + esc(Core.formatLocalDateTime(tree.plantedAt)) +
+                ' · 拆封 ' + esc(Core.formatLocalDateTime(tree.revealAt)) + '</p>' +
+              countdownHtml(tree.revealAt) +
+              '<p class="side-note">邀请朋友打开链接，写下一封寄给你的信。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会挂到树上。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或树名。</p>' +
+              '<div class="button-col">' +
+                '<button class="btn btn-primary" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">邀请朋友来挂祝福</button>' +
+                '<button class="btn btn-ghost" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">导入朋友的回信</button>' +
+              '</div>' +
+              '<p class="side-warning">密钥只保存在这台设备的浏览器里。清除站点数据、换设备或换浏览器之前，请先备份；没有备份，树和信都找不回来。</p>' +
+              '<div class="button-row">' +
+                '<button class="btn btn-text btn-small" type="button" data-action="open-backup">备份这棵树</button>' +
+                '<button class="btn btn-text btn-small danger" type="button" data-action="delete-tree" data-tree-id="' + esc(tree.id) + '">删除这棵树</button>' +
+              '</div>' +
+            '</section>' +
+          '</div>' +
+        '</div>' +
+        '<section class="inbox">' +
+          '<div class="section-head"><h2>树上的信</h2><span>' + items.length + ' 封</span></div>' +
+          revealHint + invalidNote + inbox +
+        '</section>' +
+      '</div>';
+    appEl.innerHTML = html;
+    startTicker(tree.revealAt, tree.revealAt > now ? function () { if (seq === routeSeq) renderRoute(); } : null);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Invitation landing + compose
+  // ---------------------------------------------------------------------------
+  async function routeInvite(seq, token) {
+    var invite;
+    try { invite = await Core.parseInviteToken(token); }
+    catch (e) { if (seq !== routeSeq) return; appEl.innerHTML = errorView('邀请链接打不开', errMsg(e) + ' 请让树主重新发一次邀请链接或海报。'); return; }
+    if (seq !== routeSeq) return;
+    document.title = '给 @' + invite.ownerName + ' 的树 · 树下';
+    var html =
+      '<div class="view">' +
+        '<div class="view-top"><a class="back-link" href="#/">← 树下</a><div class="view-actions">' +
+          '<button class="btn btn-text btn-small" type="button" data-action="open-help">怎么用</button></div></div>' +
+        '<section class="invite-stage glass invite-view">' +
+          '<div class="invite-art">' + buildTreeStage(null) + '</div>' +
+          '<div class="invite-copy">' +
+            '<p class="eyebrow">你收到一份邀请</p>' +
+            '<h1>给 @' + esc(invite.ownerName) + ' 的树</h1>' +
+            '<p class="invite-tree-name">「' + esc(invite.treeName) + '」</p>' +
+            '<p class="invite-desc">树上还空着。写下一份祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给树主。</p>' +
+            '<div class="button-row invite-write-row">' +
+              '<button id="invite-write" class="btn btn-primary" type="button" data-action="start-write-from-invite" data-token="' + esc(token) + '">写一封祝福</button>' +
+              '<button class="btn btn-ghost" type="button" data-action="open-help">先看看说明</button>' +
+            '</div>' +
+            '<div class="source-label"><b>来源</b><span>@' + esc(invite.ownerName) + ' · ' + esc(Core.formatLocalDateTime(invite.plantedAt)) + '</span>' +
+              '<span>树号 ' + esc(invite.sourceCode) + '</span></div>' +
+            countdownHtml(invite.revealAt) +
+            '<p class="invite-privacy">没有账号，不用下载，也不会把你的信上传到任何服务器。写好后，把生成的贺卡或密文字段发给树主，才算挂上树。</p>' +
+          '</div>' +
+        '</section>' +
+      '</div>';
+    appEl.innerHTML = html;
+    startTicker(invite.revealAt, null);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Local writing / drafts (no invitation needed until sealing)
+  // ---------------------------------------------------------------------------
+  function makeLocalId(prefix) {
+    var bytes = new Uint8Array(8);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    var hex = '';
+    for (var j = 0; j < bytes.length; j++) hex += bytes[j].toString(16).padStart(2, '0');
+    return prefix + hex;
+  }
+
+  function extractInviteToken(value) {
+    var text = String(value || '').trim();
+    if (!text) throw new Error('请粘贴树主发来的邀请链接。');
+    var match = text.match(/#\/invite\/([A-Za-z0-9_-]+)/);
+    if (match) return match[1];
+    if (/^[A-Za-z0-9_-]{20,}$/.test(text)) return text;
+    throw new Error('这不是有效的邀请链接。应该形如 https://…/#/invite/…。');
+  }
+
+  function sourceIdentityText(senderName, sentAt) {
+    return '@' + (senderName || '匿名朋友') + ' · ' + Core.formatLocalDateTime(sentAt);
+  }
+
+  function draftOrnamentChoices(selected) {
+    return Core.ORNAMENTS.map(function (o) {
+      var checked = selected === o.id ? ' checked' : '';
+      return '<label class="orn-choice"><input type="radio" name="ornament" value="' + esc(o.id) + '"' + checked + '>' +
+        '<span class="orn-choice-body">' + ornSvg(o.id) + esc(o.label) + '</span></label>';
+    }).join('');
+  }
+  function stickerInputsHtml(selected) {
+    var chosen = Art.normalizeStickers(selected).map(function (s) { return s.id; });
+    return Art.STICKERS.map(function (s) {
+      var checked = chosen.indexOf(s.id) >= 0 ? ' checked' : '';
+      return '<label class="sticker-choice"><input type="checkbox" name="sticker" value="' + esc(s.id) + '"' + checked + '>' +
+        '<span class="sticker-choice-body"><img src="' + esc(Art.stickerThumbUrl(s.id, 48)) + '" alt="" width="40" height="40">' + esc(s.label) + '</span></label>';
+    }).join('');
+  }
+  function stickerButtonsHtml(selected, recordId) {
+    var chosen = Art.normalizeStickers(selected).map(function (s) { return s.id; });
+    return Art.STICKERS.map(function (s) {
+      var on = chosen.indexOf(s.id) >= 0;
+      return '<button class="sticker-choice' + (on ? ' is-on' : '') + '" type="button" data-action="toggle-result-sticker" data-id="' + esc(recordId) + '" data-sticker="' + esc(s.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="贴上一张贴纸 / 再点一下撕下">' +
+        '<span class="sticker-choice-body"><img src="' + esc(Art.stickerThumbUrl(s.id, 48)) + '" alt="" width="40" height="40">' + esc(s.label) + '</span></button>';
+    }).join('');
+  }
+  function checkedStickerIds(form) {
+    var inputs = form.querySelectorAll('input[name="sticker"]:checked');
+    return Array.prototype.slice.call(inputs).map(function (el) { return el.value; });
+  }
+  function stickerNodesHtml(stickers) {
+    return Art.normalizeStickers(stickers).map(function (s, index) {
+      return '<div class="sticker-node" data-sticker-index="' + index + '" data-sticker-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="贴纸装饰，拖动调整位置" ' +
+        'style="left:' + (s.x / 1080 * 100).toFixed(4) + '%;top:' + (s.y / 1440 * 100).toFixed(4) + '%;width:' + (s.s * 1.06 / 1080 * 100).toFixed(4) + '%;transform:translate(-50%,-50%) rotate(' + s.r + 'deg)">' +
+        '<img src="' + esc(Art.stickerThumbUrl(s.id, 160)) + '" alt="" draggable="false">' +
+        '<span class="sticker-resize" aria-hidden="true"></span>' +
+      '</div>';
+    }).join('');
+  }
+  function setupStickerEditor(rec, posterKey) {
+    var previewEl = document.getElementById('card-preview');
+    var layer = document.getElementById('sticker-layer');
+    if (!previewEl || !layer) return;
+    var current = Art.normalizeStickers(rec.stickers);
+    var drag = null;
+    function updatePoster() {
+      var canvas = Art.makeMessageCard({
+        field: rec.field, recipient: rec.targetOwner, stickers: current
+      });
+      posters.set(posterKey, { canvas: canvas, filename: 'shuxia-letter-' + rec.id + '.png' });
+    }
+    function applyNode(node, item) {
+      node.style.left = (item.x / 1080 * 100).toFixed(4) + '%';
+      node.style.top = (item.y / 1440 * 100).toFixed(4) + '%';
+      node.style.width = (item.s * 1.06 / 1080 * 100).toFixed(4) + '%';
+      node.style.transform = 'translate(-50%,-50%) rotate(' + item.r + 'deg)';
+    }
+    function pointFromEvent(ev) {
+      var rect = previewEl.getBoundingClientRect();
+      return {
+        x: (ev.clientX - rect.left) / rect.width * 1080,
+        y: (ev.clientY - rect.top) / rect.height * 1440
+      };
+    }
+    function onMove(ev) {
+      if (!drag || ev.pointerId !== drag.pointerId) return;
+      ev.preventDefault();
+      var pt = pointFromEvent(ev);
+      var item;
+      if (drag.mode === 'scale') {
+        var dx = pt.x - drag.startItem.x, dy = pt.y - drag.startItem.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        var nextSize = Math.min(Art.MAX_STICKER_SIZE, Math.max(Art.MIN_STICKER_SIZE, drag.startS * dist / drag.startDist));
+        item = Art.clampSticker({
+          id: drag.startItem.id, x: drag.startItem.x, y: drag.startItem.y,
+          s: nextSize, r: drag.startItem.r
+        });
+      } else {
+        item = Art.clampSticker({
+          id: drag.startItem.id,
+          x: drag.startItem.x + (pt.x - drag.startX),
+          y: drag.startItem.y + (pt.y - drag.startY),
+          s: drag.startItem.s, r: drag.startItem.r
+        });
+      }
+      current[drag.index] = item;
+      applyNode(drag.node, item);
+    }
+    function endDrag(ev) {
+      if (!drag) return;
+      if (ev && ev.pointerId !== drag.pointerId) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+      drag = null;
+      rec.stickers = current;
+      updatePoster();
+      Store.putOutbox(rec).catch(function () { toast('贴纸位置保存失败，请再试一次。', true); });
+    }
+    layer.querySelectorAll('.sticker-node').forEach(function (node, index) {
+      node.addEventListener('pointerdown', function (ev) {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        ev.preventDefault();
+        layer.querySelectorAll('.sticker-node.is-selected').forEach(function (n) { n.classList.remove('is-selected'); });
+        node.classList.add('is-selected');
+        var item = current[index];
+        var pt = pointFromEvent(ev);
+        var isScale = !!ev.target.closest('.sticker-resize');
+        if (isScale) {
+          var dx = pt.x - item.x, dy = pt.y - item.y;
+          drag = {
+            mode: 'scale', index: index, node: node, startItem: item, startS: item.s,
+            startDist: Math.max(20, Math.sqrt(dx * dx + dy * dy)), pointerId: ev.pointerId
+          };
+        } else {
+          drag = {
+            mode: 'drag', index: index, node: node, startItem: item,
+            startX: pt.x, startY: pt.y, pointerId: ev.pointerId
+          };
+        }
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+      });
+    });
+    updatePoster();
+  }
+
+  async function routeWrite(seq, draftId) {
+    var existing = null;
+    var drafts = await Store.getAllDrafts();
+    if (draftId) {
+      existing = await Store.getDraft(draftId);
+      if (seq !== routeSeq) return;
+      if (!existing) {
+        document.title = '找不到这封存稿 · 树下';
+        appEl.innerHTML = errorView('找不到这封存稿', '它可能已经寄出、被删除，或只存在另一台设备里。你可以在本机重新写一封。');
+        return;
+      }
+    }
+    if (seq !== routeSeq) return;
+    var autoKey = 'shuxia_write_autosave_v1';
+    var draft = { senderName: '', text: '', ornament: 'ball', stickers: [] };
+    if (existing) {
+      draft.senderName = existing.senderName || '';
+      draft.text = existing.text || '';
+      draft.ornament = Core.isOrnament(existing.ornament) ? existing.ornament : 'ball';
+      draft.stickers = Art.normalizeStickers(existing.stickers);
+    } else {
+      try {
+        var auto = JSON.parse(window.localStorage.getItem(autoKey) || 'null');
+        if (auto && typeof auto === 'object') {
+          draft.senderName = typeof auto.senderName === 'string' ? auto.senderName : '';
+          draft.text = typeof auto.text === 'string' ? auto.text : '';
+          draft.ornament = Core.isOrnament(auto.ornament) ? auto.ornament : 'ball';
+          draft.stickers = Art.normalizeStickers(auto.stickers);
+        }
+      } catch (e) { /* ignore */ }
+    }
+    var draftCards = drafts.length ? drafts.map(function (d) {
+      var isCurrent = d.id === draftId;
+      return '<article class="outbox-card glass">' +
+        ornSvg(d.ornament, 'letter-orn') +
+        '<div class="outbox-main">' +
+          '<h3>@' + esc(d.senderName || '匿名朋友') + '</h3>' +
+          '<p class="meta">' + esc(Core.formatLocalDateTime(d.sentAt)) + ' · 存在本机' + (isCurrent ? ' · 正在编辑' : '') + '</p>' +
+          '<p class="outbox-excerpt">' + esc(formatExcerpt(d.text, 110)) + '</p>' +
+          '<div class="button-row">' +
+            '<a class="btn btn-ghost btn-small" href="#/write/' + esc(encodeURIComponent(d.id)) + '">' + (isCurrent ? '继续改' : '打开') + '</a>' +
+            '<button class="btn btn-text btn-small" type="button" data-action="open-seal-draft" data-id="' + esc(d.id) + '">寄给树主</button>' +
+            '<button class="btn btn-text btn-small danger" type="button" data-action="delete-draft" data-id="' + esc(d.id) + '">删除</button>' +
+          '</div>' +
+        '</div></article>';
+    }).join('') : '<div class="empty-state"><strong>还没有存稿</strong>写完点「存下这封信」，它会留在本机。等拿到树主的邀请链接，再把它封口寄出。</div>';
+    var html =
+      '<div class="view">' +
+        '<div class="view-top"><a class="back-link" href="#/">← 树下</a><div class="view-actions"><a class="btn btn-text btn-small" href="#/write">写新一封</a></div></div>' +
+        '<div class="compose-layout">' +
+          '<aside class="compose-art glass">' + buildTreeStage(null) +
+            '<p>写好的信先留在本机，不加密、不上传；寄出时才用树主的公钥封口。</p></aside>' +
+          '<section class="compose-form glass">' +
+            '<p class="eyebrow">' + (existing ? '改一封存稿' : '写一封信') + '</p>' +
+            '<h1>' + (existing ? '改一改这封信' : '写一封祝福') + '</h1>' +
+            '<p class="meta">' + (existing
+              ? '发信人 ' + esc(sourceIdentityText(existing.senderName, existing.sentAt)) + ' · 这一页不用邀请链接'
+              : '不用先拿邀请链接。名字和写信时间就是这封信的来处；内容先保存在这台设备里。') + '</p>' +
+            '<form id="write-form" class="form-stack" novalidate>' +
+              '<label class="field"><span>你的名字 <em>可留空，匿名寄出</em></span>' +
+                '<input id="write-name" type="text" maxlength="24" autocomplete="off" placeholder="你的名字或昵称" value="' + esc(draft.senderName) + '"></label>' +
+              '<label class="field"><span>信的内容 <em>最多 ' + Core.MAX_TEXT_CHARS + ' 字 / ' + Core.MAX_TEXT_BYTES + ' 字节</em></span>' +
+                '<textarea id="write-text" rows="6" placeholder="愿你的冬天有热汤和好梦。">' + esc(draft.text) + '</textarea></label>' +
+              '<div class="composer-meta"><span id="write-count-text">0 / ' + Core.MAX_TEXT_CHARS + ' 字</span><span id="write-count-bytes">0 / ' + Core.MAX_TEXT_BYTES + ' 字节</span></div>' +
+              '<fieldset class="orn-picker"><legend>选一个挂饰</legend><div class="orn-options">' + draftOrnamentChoices(draft.ornament) + '</div></fieldset>' +
+              '<fieldset class="sticker-picker"><legend>贴纸装饰 <em>可选，最多 ' + Art.MAX_STICKERS + ' 张；生成贺卡后可拖动、缩放</em></legend><div class="sticker-options">' + stickerInputsHtml(draft.stickers) + '</div></fieldset>' +
+              '<p class="form-error" id="write-error" hidden></p>' +
+              '<div class="form-actions">' +
+                '<button class="btn btn-primary" type="submit" id="write-submit">存下这封信</button>' +
+                (existing ? '<button class="btn btn-ghost" type="button" data-action="open-seal-draft" data-id="' + esc(existing.id) + '">寄给树主</button>' : '') +
+              '</div>' +
+              '<p class="privacy-line">' + (existing
+                ? '发信人身份只由「昵称 + 写信时间」确定。改动后先点「存下这封信」再寄出；寄出时会删除本地存稿，改存在「寄出的信」里。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或树名。'
+                : '这封信暂时是明文，只存在这台设备的浏览器里。寄出时只会询问树主的邀请链接，并在本机完成加密；贺卡图片只显示 To、贴纸和二维码。') + '</p>' +
+            '</form>' +
+          '</section>' +
+        '</div>' +
+        '<section class="section"><div class="section-head"><h2>本地存稿</h2><span>' + drafts.length + ' 封</span></div>' +
+          '<div class="outbox-list">' + draftCards + '</div></section>' +
+      '</div>';
+    document.title = (existing ? '改一封信' : '写一封') + ' · 树下';
+    appEl.innerHTML = html;
+    startTicker();
+
+    var form = document.getElementById('write-form');
+    var nameEl = document.getElementById('write-name');
+    var textEl = document.getElementById('write-text');
+    var errorEl = document.getElementById('write-error');
+    var submitEl = document.getElementById('write-submit');
+    var countTextEl = document.getElementById('write-count-text');
+    var countBytesEl = document.getElementById('write-count-bytes');
+    var stickersState = Art.normalizeStickers(draft.stickers);
+    function saveAuto() {
+      if (existing) return;
+      try {
+        window.localStorage.setItem(autoKey, JSON.stringify({
+          senderName: nameEl.value, text: textEl.value,
+          stickers: stickersState,
+          ornament: (form.querySelector('input[name="ornament"]:checked') || {}).value || 'ball'
+        }));
+      } catch (e) { /* ignore */ }
+    }
+    function updateCounts() {
+      var trimmed = textEl.value.replace(/\r\n?/g, '\n').trim();
+      var chars = Core.codePointCount(trimmed);
+      var bytes = Core.utf8Length(trimmed);
+      countTextEl.textContent = chars + ' / ' + Core.MAX_TEXT_CHARS + ' 字';
+      countBytesEl.textContent = bytes + ' / ' + Core.MAX_TEXT_BYTES + ' 字节';
+      countTextEl.classList.toggle('over', chars > Core.MAX_TEXT_CHARS);
+      countBytesEl.classList.toggle('over', bytes > Core.MAX_TEXT_BYTES);
+    }
+    function showError(message) { errorEl.textContent = message; errorEl.hidden = !message; }
+    nameEl.addEventListener('input', saveAuto);
+    textEl.addEventListener('input', function () { updateCounts(); saveAuto(); });
+    form.addEventListener('change', function (e) {
+      if (e.target && e.target.name === 'sticker') {
+        if (e.target.checked && form.querySelectorAll('input[name="sticker"]:checked').length > Art.MAX_STICKERS) {
+          e.target.checked = false;
+          toast('最多贴 ' + Art.MAX_STICKERS + ' 张贴纸。', true);
+        }
+        stickersState = Art.syncStickerSelection(stickersState, checkedStickerIds(form));
+      }
+      saveAuto();
+    });
+    updateCounts();
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      showError('');
+      var selected = form.querySelector('input[name="ornament"]:checked');
+      try {
+        var cleaned = Core.validateMessageInput({
+          senderName: nameEl.value, text: textEl.value,
+          ornament: selected ? selected.value : 'ball'
+        });
+        var stickers = stickersState;
+        submitEl.disabled = true;
+        submitEl.textContent = '正在存下…';
+        var now = Date.now();
+        var record;
+        if (existing) {
+          record = {
+            id: existing.id, senderName: cleaned.senderName, text: cleaned.text,
+            ornament: cleaned.ornament, stickers: stickers,
+            sentAt: existing.sentAt, createdAt: existing.createdAt || existing.sentAt, updatedAt: now
+          };
+        } else {
+          record = {
+            id: makeLocalId('dr_'), senderName: cleaned.senderName, text: cleaned.text,
+            ornament: cleaned.ornament, stickers: stickers,
+            sentAt: now, createdAt: now, updatedAt: now
+          };
+        }
+        await Store.putDraft(record);
+        try { window.localStorage.removeItem(autoKey); } catch (err) { /* ignore */ }
+        toast('已经存在这台设备里。');
+        if (existing) renderRoute();
+        else location.hash = '#/write/' + encodeURIComponent(record.id);
+      } catch (err) {
+        showError(errMsg(err));
+        submitEl.disabled = false;
+        submitEl.textContent = '存下这封信';
+      }
+    });
+  }
+
+  async function openSealDraftModal(draftId) {
+    var draft = await Store.getDraft(draftId);
+    if (!draft) { toast('找不到这封存稿。', true); return; }
+    var hintToken = null;
+    var defaultInvite = '';
+    try {
+      hintToken = window.sessionStorage.getItem('shuxia_invite_hint_v1');
+      if (hintToken) defaultInvite = inviteUrl(hintToken);
+    } catch (e) { /* ignore */ }
+    openModal(
+      modalHead('把这封信寄给树主', '封口') +
+      '<p class="modal-note">信已经在本机存好了，现在还没有加密。把树主发来的邀请链接粘贴进来，我们才会用对方树上的公钥把它封进贺卡；这一步不需要先打开邀请页。</p>' +
+      '<p class="hint">这封信的来处：' + esc(sourceIdentityText(draft.senderName, draft.sentAt)) + '</p>' +
+      '<form id="seal-draft-form" class="form-stack" novalidate>' +
+        '<label class="field"><span>树主的邀请链接 <em>邀请链接或邀请码都可以</em></span>' +
+          '<input id="seal-draft-invite" type="text" autocomplete="off" placeholder="粘贴 https://…/#/invite/…" value="' + esc(defaultInvite) + '"></label>' +
+        '<p class="form-error" id="seal-draft-error" hidden></p>' +
+        '<div class="form-actions">' +
+          '<button class="btn btn-primary" type="submit" id="seal-draft-submit">封进贺卡</button>' +
+          '<button class="btn btn-text" type="button" data-action="close-modal">先存着</button>' +
+        '</div>' +
+        '<p class="privacy-line">寄出后，这封存稿会从本地存稿里移除，出现在「寄出的信」中；贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或树名。</p>' +
+      '</form>');
+    var form = document.getElementById('seal-draft-form');
+    var input = document.getElementById('seal-draft-invite');
+    var errorEl = document.getElementById('seal-draft-error');
+    var submitEl = document.getElementById('seal-draft-submit');
+    input.focus();
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      errorEl.hidden = true;
+      try {
+        var token = extractInviteToken(input.value);
+        var invite = await Core.parseInviteToken(token);
+        submitEl.disabled = true;
+        submitEl.textContent = '正在封缄…';
+        var result = await Core.encryptMessage({
+          tree: invite, senderName: draft.senderName, text: draft.text,
+          ornament: draft.ornament, now: draft.sentAt
+        });
+        var record = {
+          id: result.messageId, field: result.field, inviteToken: token,
+          treeId: invite.id, targetOwner: invite.ownerName, targetTreeName: invite.treeName,
+          sourceCode: invite.sourceCode, senderName: result.payload.n, text: result.payload.m,
+          ornament: result.payload.o, sentAt: result.sentAt,
+          stickers: Art.normalizeStickers(draft.stickers)
+        };
+        await Store.putOutbox(record);
+        await Store.deleteDraft(draftId);
+        try { window.sessionStorage.removeItem('shuxia_invite_hint_v1'); } catch (e) { /* ignore */ }
+        closeModal(true);
+        location.hash = '#/result/' + encodeURIComponent(record.id);
+      } catch (err) {
+        errorEl.textContent = errMsg(err);
+        errorEl.hidden = false;
+        submitEl.disabled = false;
+        submitEl.textContent = '封进贺卡';
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Result
+  // ---------------------------------------------------------------------------
+  async function routeResult(seq, id) {
+    var records = await Store.getAllOutbox();
+    var rec = records.find(function (r) { return r.id === id; });
+    if (seq !== routeSeq) return;
+    if (!rec) {
+      document.title = '找不到这封信 · 树下';
+      appEl.innerHTML = errorView('找不到这封信', '它可能只存在于另一台设备的寄件箱里。让朋友重新写一封，或回到你的树。');
+      return;
+    }
+    document.title = '信已经封好 · 树下';
+    var previewCanvas = Art.makeMessageCard({
+      field: rec.field,
+      recipient: rec.targetOwner,
+      stickers: []
+    });
+    var posterKey = 'result-' + rec.id;
+    var imgUrl = previewCanvas.toDataURL('image/png');
+    var canShare = typeof navigator.share === 'function';
+    var html =
+      '<div class="view">' +
+        '<div class="view-top">' +
+          '<a class="back-link" href="#/outbox">← 寄出的信</a>' +
+          '<div class="view-actions"><button class="btn btn-text btn-small" type="button" data-action="open-help">怎么发给树主</button></div>' +
+        '</div>' +
+        '<div class="card-result">' +
+          '<div class="result-art glass">' +
+            '<div class="card-preview" id="card-preview">' +
+              '<img src="' + imgUrl + '" alt="写给 @' + esc(rec.targetOwner) + ' 的树的贺卡" draggable="false">' +
+              '<div class="sticker-layer" id="sticker-layer">' + stickerNodesHtml(rec.stickers) + '</div>' +
+            '</div>' +
+            '<p class="sticker-hint">拖动贴纸调整位置；点一下贴纸，再拖右下角圆点缩放。</p>' +
+          '</div>' +
+          '<section class="result-side glass">' +
+            '<p class="eyebrow">信已经封好</p>' +
+            '<h1>把它交给树主</h1>' +
+            '<p class="lead-small">保存贺卡图片发给树主本人；或者把下面的「密文字段」发过去。密文字段只有树主的浏览器能拆开。</p>' +
+            '<label class="field"><span>密文字段 <em>备用通道</em></span>' +
+              '<textarea id="result-field" class="field-text" readonly>' + esc(rec.field) + '</textarea></label>' +
+            '<div class="button-row">' +
+              '<button class="btn btn-primary" type="button" data-action="download-poster" data-poster-key="' + esc(posterKey) + '">保存贺卡图片</button>' +
+              '<button class="btn btn-ghost" type="button" data-action="copy-target" data-target="result-field">复制密文字段</button>' +
+              (canShare ? '<button class="btn btn-ghost" type="button" data-action="share-result" data-poster-key="' + esc(posterKey) + '">分享</button>' : '') +
+            '</div>' +
+            '<p class="privacy-line">贺卡图片里只有「To」和贴纸装饰，不会显示留言、发信人、时间或树名；正文只在加密二维码和密文字段里。发错人没关系，对方没有私钥，读不懂。我们无法得知树主是否收到。</p>' +
+            '<fieldset class="sticker-picker result-stickers"><legend>贴纸装饰 <em>最多 ' + Art.MAX_STICKERS + ' 张 · 点一下贴上，再点撕下；卡片上可拖动、缩放</em></legend><div class="sticker-options">' + stickerButtonsHtml(rec.stickers || [], rec.id) + '</div></fieldset>' +
+            '<div class="button-row">' +
+              '<a class="btn btn-text" href="#/write">再写一封</a>' +
+              '<a class="btn btn-text" href="#/outbox">看看寄出的信</a>' +
+            '</div>' +
+          '</section>' +
+        '</div>' +
+      '</div>';
+    appEl.innerHTML = html;
+    startTicker();
+    setupStickerEditor(rec, posterKey);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Outbox
+  // ---------------------------------------------------------------------------
+  async function routeOutbox(seq) {
+    var records = await Store.getAllOutbox();
+    if (seq !== routeSeq) return;
+    document.title = '寄出的信 · 树下';
+    var list = records.length ? records.map(function (r) {
+      return '<article class="outbox-card glass">' +
+        ornSvg(r.ornament, 'letter-orn') +
+        '<div class="outbox-main">' +
+          '<h3>给 @' + esc(r.targetOwner) + ' 的树</h3>' +
+          '<p class="meta">' + (r.targetTreeName ? '「' + esc(r.targetTreeName) + '」 · ' : '') + '寄于 ' + esc(Core.formatLocalDateTime(r.sentAt)) + ' · 树号 ' + esc(r.sourceCode) + '</p>' +
+          '<p class="outbox-excerpt">' + esc(formatExcerpt(r.text, 110)) + '</p>' +
+          '<div class="button-row">' +
+            '<a class="btn btn-ghost btn-small" href="#/result/' + esc(encodeURIComponent(r.id)) + '">查看贺卡</a>' +
+            '<button class="btn btn-text btn-small" type="button" data-action="copy-outbox-field" data-id="' + esc(r.id) + '">复制密文字段</button>' +
+            '<button class="btn btn-text btn-small danger" type="button" data-action="delete-outbox" data-id="' + esc(r.id) + '">删除</button>' +
+          '</div>' +
+        '</div></article>';
+    }).join('') : '<div class="empty-state"><strong>还没有寄出的信</strong>先在首页点「写一封」存下文字，再贴上朋友的邀请链接把它寄出。</div>';
+    appEl.innerHTML =
+      '<div class="view">' +
+        '<div class="view-top"><a class="back-link" href="#/">← 我的树</a><div class="view-actions"><a class="btn btn-text btn-small" href="#/">种一棵树</a></div></div>' +
+        '<div class="section-head"><h2>寄出的信</h2><span>' + records.length + ' 封</span></div>' +
+        '<p class="hint">寄件箱只保存在这台设备里。寄出的信是加密的，树主以外的人读不懂；我们无法知道对方是否收到。</p>' +
+        '<div class="outbox-list">' + list + '</div>' +
+      '</div>';
+    startTicker();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Share / promo posters
+  // ---------------------------------------------------------------------------
+  async function openShareModal(treeId) {
+    try {
+      var tree = await Store.getTree(treeId);
+      if (!tree) { toast('找不到这棵树。', true); return; }
+      var token = await Core.buildInviteToken(tree);
+      var url = inviteUrl(token);
+      var canvas = Art.makeInvitePoster({
+        url: url, ownerName: tree.ownerName, treeName: tree.treeName,
+        sourceLabel: '来源 @' + tree.ownerName + ' · 树号 ' + tree.sourceCode
+      });
+      var key = 'invite-' + tree.id;
+      posters.set(key, { canvas: canvas, filename: 'shuxia-invite-' + tree.id + '.png' });
+      var imgUrl = canvas.toDataURL('image/png');
+      openModal(
+        modalHead('邀请朋友挂祝福', '邀请') +
+        '<p class="modal-note">把链接或海报发给朋友。朋友写好后会把贺卡/密文字段发回给你；你在树下点「导入回信」，信就会挂上树。</p>' +
+        '<div class="share-grid">' +
+          '<section class="share-col"><h3>邀请链接</h3>' +
+            '<textarea id="share-url" class="share-link-box" readonly>' + esc(url) + '</textarea>' +
+            '<div class="button-row"><button class="btn btn-primary btn-small" type="button" data-action="copy-target" data-target="share-url">复制邀请链接</button>' +
+              '<a class="btn btn-text btn-small" href="' + esc(url) + '" target="_blank" rel="noopener">打开邀请页体验写信</a></div>' +
+            '<p class="modal-note">邀请二维码里装着这棵树的公钥和树号，不包含你的私钥。树号：' + esc(tree.sourceCode) + '</p>' +
+          '</section>' +
+          '<section class="share-col"><h3>邀请海报</h3>' +
+            '<div class="poster-frame"><img src="' + imgUrl + '" alt="邀请朋友给 @' + esc(tree.ownerName) + ' 的树挂祝福的海报"></div>' +
+            '<div class="button-row"><button class="btn btn-ghost btn-small" type="button" data-action="download-poster" data-poster-key="' + esc(key) + '">保存海报</button></div>' +
+          '</section>' +
+        '</div>' +
+        '<p class="modal-note">二维码只编码邀请链接，不会写死域名；即使你更换部署位置，已生成的海报仍指向生成时的地址。</p>',
+        { wide: true }
+      );
+    } catch (e) { toast(errMsg(e), true); }
+  }
+
+  function openPromoModal() {
+    try {
+      var url = siteUrl();
+      var canvas = Art.makePromoPoster({ url: url });
+      var key = 'promo';
+      posters.set(key, { canvas: canvas, filename: 'shuxia-promo.png' });
+      var imgUrl = canvas.toDataURL('image/png');
+      openModal(
+        modalHead('宣传《树下》', '宣传') +
+        '<p class="modal-note">海报上的二维码只编码本站地址，离线由浏览器生成，不经过第三方服务。</p>' +
+        '<div class="share-grid">' +
+          '<section class="share-col"><h3>本站地址</h3>' +
+            '<textarea id="promo-url" class="share-link-box" readonly>' + esc(url) + '</textarea>' +
+            '<div class="button-row"><button class="btn btn-primary btn-small" type="button" data-action="copy-target" data-target="promo-url">复制网址</button></div>' +
+            '<p class="modal-note">把海报或网址发给朋友，他们就能来种一棵自己的树。</p>' +
+          '</section>' +
+          '<section class="share-col"><h3>宣传海报</h3>' +
+            '<div class="poster-frame"><img src="' + imgUrl + '" alt="《树下》宣传海报"></div>' +
+            '<div class="button-row"><button class="btn btn-ghost btn-small" type="button" data-action="download-poster" data-poster-key="' + esc(key) + '">保存海报</button></div>' +
+          '</section>' +
+        '</div>',
+        { wide: true }
+      );
+    } catch (e) { toast(errMsg(e), true); }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Create tree
+  // ---------------------------------------------------------------------------
+  function openCreateModal() {
+    var defaultReveal = Core.defaultRevealTime();
+    openModal(
+      modalHead('种一棵树', '新的一棵树') +
+      '<p class="modal-note">树的私钥和以后收到的信都只存在这台设备的浏览器里。种好以后请立刻备份。</p>' +
+      '<form id="create-form" class="form-stack" novalidate>' +
+        '<label class="field"><span>你的名字 <em>会显示在邀请上</em></span>' +
+          '<input id="create-owner" type="text" maxlength="24" autocomplete="off" placeholder="你的名字或昵称" required></label>' +
+        '<label class="field"><span>树的名字 <em>可以留空</em></span>' +
+          '<input id="create-name" type="text" maxlength="24" autocomplete="off" placeholder="未命名的树"></label>' +
+        '<label class="field"><span>拆封时刻 <em>按本机时间</em></span>' +
+          '<input id="create-reveal" type="datetime-local" value="' + esc(Core.toLocalInputValue(defaultReveal)) + '"></label>' +
+        '<p class="modal-note">拆封时刻按本机时间计算，不会联网校时；到点前信会封在树上，页面里不会提前拆开。</p>' +
+        '<p class="form-error" id="create-error" hidden></p>' +
+        '<div class="form-actions">' +
+          '<button class="btn btn-primary" type="submit" id="create-submit">种下这棵树</button>' +
+          '<button class="btn btn-text" type="button" data-action="close-modal">再想想</button>' +
+        '</div>' +
+      '</form>');
+    var form = document.getElementById('create-form');
+    var errorEl = document.getElementById('create-error');
+    var submitEl = document.getElementById('create-submit');
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      errorEl.hidden = true;
+      try {
+        var ownerName = validateOwnerName(document.getElementById('create-owner').value);
+        var treeName = Core.normalizeTreeName(document.getElementById('create-name').value);
+        var revealValue = document.getElementById('create-reveal').value;
+        var revealAt = revealValue ? new Date(revealValue).getTime() : NaN;
+        if (!isFinite(revealAt)) throw new Error('请选择一个合法的拆封时刻。');
+        submitEl.disabled = true;
+        submitEl.classList.add('is-busy');
+        submitEl.textContent = '正在种树…';
+        var keys = await Core.generateTreeKeys();
+        var treeId = await Core.deriveTreeId(keys.publicKey);
+        var plantedAt = Date.now();
+        var tree = {
+          v: 1, id: treeId, ownerName: ownerName, treeName: treeName,
+          plantedAt: plantedAt, revealAt: revealAt, publicKey: keys.publicKey,
+          privateKeyJwk: keys.privateKeyJwk,
+          sourceCode: await Core.deriveSourceCode(ownerName, plantedAt, treeId)
+        };
+        await Store.putTree(tree);
+        closeModal(true);
+        toast('树种好了。请尽快备份密钥。');
+        navigate('#/tree/' + encodeURIComponent(tree.id));
+      } catch (err) {
+        errorEl.textContent = errMsg(err);
+        errorEl.hidden = false;
+        submitEl.disabled = false;
+        submitEl.classList.remove('is-busy');
+        submitEl.textContent = '种下这棵树';
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Import a letter
+  // ---------------------------------------------------------------------------
+  function openImportModal(tree) {
+    openModal(
+      modalHead('导入朋友的回信', '导入') +
+      '<p class="modal-note">把朋友寄来的贺卡图片上传，或粘贴以 XT1. 开头的密文字段。解析和解密都在本机完成；这封信会挂到「' + esc(tree.treeName) + '」上。还没到拆封时刻时，这里不会提前显示正文。</p>' +
+      '<form id="import-form" class="form-stack" novalidate>' +
+        '<label class="field"><span>贺卡图片</span><input id="import-file" type="file" accept="image/*"></label>' +
+        '<label class="field"><span>或者粘贴密文字段</span>' +
+          '<textarea id="import-field" class="import-box" placeholder="XT1...."></textarea></label>' +
+        '<p class="modal-note">图片和密文字段二选一。图片识别不了时，可以请朋友复制密文字段发过来。</p>' +
+        '<p class="form-error" id="import-error" hidden></p>' +
+        '<div class="form-actions">' +
+          '<button class="btn btn-primary" type="submit" id="import-submit">把这封信挂上树</button>' +
+          '<button class="btn btn-text" type="button" data-action="close-modal">先不导入</button>' +
+        '</div>' +
+      '</form>');
+    var form = document.getElementById('import-form');
+    var errorEl = document.getElementById('import-error');
+    var submitEl = document.getElementById('import-submit');
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      errorEl.hidden = true;
+      var fileInput = document.getElementById('import-file');
+      var fieldInput = document.getElementById('import-field');
+      var file = fileInput.files && fileInput.files[0];
+      var pasted = fieldInput.value.trim();
+      if (!file && !pasted) { errorEl.textContent = '请上传朋友发来的贺卡图片，或粘贴密文字段。'; errorEl.hidden = false; return; }
+      if (file && pasted) { errorEl.textContent = '图片和密文字段二选一就好。'; errorEl.hidden = false; return; }
+      submitEl.disabled = true;
+      submitEl.classList.add('is-busy');
+      submitEl.textContent = '正在读取这封信…';
+      try {
+        var field = pasted;
+        if (file) field = String(await Art.decodeQrImage(file)).trim();
+        var dec = await Core.decryptMessage({ tree: tree, field: field });
+        var existing = await Store.getMessage(dec.id);
+        if (existing) throw new Error('这封信已经在这台设备上了，同一封信不能挂两次。');
+        openImportConfirm(tree, field, dec);
+      } catch (err) {
+        errorEl.textContent = errMsg(err);
+        errorEl.hidden = false;
+        submitEl.disabled = false;
+        submitEl.classList.remove('is-busy');
+        submitEl.textContent = '把这封信挂上树';
+      }
+    });
+  }
+  function openImportConfirm(tree, field, dec) {
+    pendingImport = { treeId: tree.id, field: field, dec: dec };
+    var sender = dec.senderName || '匿名朋友';
+    var sealedNow = Date.now() < tree.revealAt;
+    var body = sealedNow
+      ? '<p class="letter-sealed">这封信还封着。它会在 ' + esc(Core.formatLocalDateTime(tree.revealAt)) + ' 之后打开；现在挂上树也不会显示正文。</p>'
+      : '<blockquote class="letter-quote">' + esc(dec.text) + '</blockquote>';
+    openModal(
+      modalHead(sealedNow ? '把这封信挂上树？' : '拆开这封信？', sealedNow ? '封存' : '拆信') +
+      '<div class="confirm-letter">' +
+        ornSvg(dec.ornament, 'letter-orn-big') +
+        '<h3>来自 ' + esc(sender) + '</h3>' +
+        '<p class="letter-time">' + esc(Core.formatLocalDateTime(dec.sentAt)) + '</p>' +
+        body +
+        '<p class="modal-note">确认后，它会被挂到「' + esc(tree.treeName) + '」的枝头。</p>' +
+        '<div class="button-row" style="justify-content:center">' +
+          '<button class="btn btn-primary" type="button" data-action="confirm-import">挂到树上</button>' +
+          '<button class="btn btn-text" type="button" data-action="close-modal">先不挂</button>' +
+        '</div>' +
+      '</div>');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Letter detail
+  // ---------------------------------------------------------------------------
+  async function handleOpenLetter(treeId, messageId) {
+    try {
+      var tree = await Store.getTree(treeId);
+      var rec = await Store.getMessage(messageId);
+      if (!tree || !rec) { toast('这封信不在这台设备上了。', true); return; }
+      if (Date.now() < tree.revealAt) { openSealWarning(tree); return; }
+      var dec = await Core.decryptMessage({ tree: tree, field: rec.field });
+      openLetterDetail(tree, rec, dec);
+    } catch (e) { toast(errMsg(e), true); }
+  }
+  function openSealWarning(tree) {
+    openModal(
+      modalHead('这封信还封着', '封存中') +
+      '<div class="confirm-letter">' +
+        ornSvg('envelope', 'letter-orn-big') +
+        '<h3>还没到拆封时刻</h3>' +
+        '<p>还要等<br><strong style="font-family:var(--serif);font-size:24px;color:var(--gold)">' + esc(formatCountdown(tree.revealAt)) + '</strong></p>' +
+        '<p class="modal-note">这封信会在 ' + esc(Core.formatLocalDateTime(tree.revealAt)) + ' 自动解封；到点前不会显示正文，页面里也没有提前拆开的入口。</p>' +
+        '<div class="button-row" style="justify-content:center">' +
+          '<button class="btn btn-primary" type="button" data-action="close-modal">知道了</button>' +
+        '</div>' +
+      '</div>');
+  }
+  function openLetterDetail(tree, rec, dec) {
+    openModal(
+      modalHead('一封信', '树上的信') +
+      '<div class="letter-detail">' +
+        ornSvg(dec.ornament, 'letter-orn-big') +
+        '<h3>' + esc(dec.senderName || '匿名朋友') + '</h3>' +
+        '<span class="letter-time">寄于 ' + esc(Core.formatLocalDateTime(dec.sentAt)) + ' · 收于 ' + esc(Core.formatLocalDateTime(rec.receivedAt)) + '</span>' +
+        '<blockquote class="letter-quote">' + esc(dec.text) + '</blockquote>' +
+        '<div class="button-row">' +
+          '<button class="btn btn-text danger btn-small" type="button" data-action="delete-message" data-tree-id="' + esc(tree.id) + '" data-message-id="' + esc(rec.id) + '">从树上取下</button>' +
+          '<button class="btn btn-ghost btn-small" type="button" data-action="close-modal">合上</button>' +
+        '</div>' +
+      '</div>');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Backup and restore
+  // ---------------------------------------------------------------------------
+  async function openBackupModal() {
+    var trees, outbox, drafts;
+    try {
+      trees = await Store.getAllTrees();
+      outbox = await Store.getAllOutbox();
+      drafts = await Store.getAllDrafts();
+    } catch (e) { toast(errMsg(e), true); return; }
+    openModal(
+      modalHead('备份与恢复', '钥匙') +
+      '<p class="modal-note">备份包含所有树、私钥、收到的信、本地存稿和寄出的信。整个文件会用口令加密；忘了口令就找不回来，请把口令和文件分开保存。</p>' +
+      '<form id="backup-export-form" class="form-stack" novalidate>' +
+        '<div class="modal-section"><h3>导出备份</h3>' +
+          '<p class="modal-note">当前本地有 ' + trees.length + ' 棵树、存稿 ' + drafts.length + ' 封、寄出的信 ' + outbox.length + ' 封。</p>' +
+          '<label class="field"><span>备份口令 <em>至少 8 位</em></span><input id="backup-export-pass" type="password" autocomplete="new-password"></label>' +
+          '<label class="field"><span>再输一遍</span><input id="backup-export-pass2" type="password" autocomplete="new-password"></label>' +
+          '<p class="status-line" id="backup-export-status"></p>' +
+          '<div class="form-actions"><button class="btn btn-primary btn-small" type="submit" id="backup-export-submit"' + ((trees.length || drafts.length) ? '' : ' disabled') + '>下载加密备份</button></div>' +
+          ((trees.length || drafts.length) ? '' : '<p class="modal-note">本地还没有树或存稿可以备份；你仍然可以从下面的备份文件恢复。</p>') +
+        '</div>' +
+      '</form>' +
+      '<form id="backup-import-form" class="form-stack" novalidate>' +
+        '<div class="modal-section"><h3>导入备份</h3>' +
+          '<p class="modal-note">从备份文件恢复。相同树号的树会被覆盖；同一编号的信不会重复添加。请只导入你自己生成或可信来源的备份文件。</p>' +
+          '<label class="field"><span>备份文件</span><input id="backup-import-file" type="file" accept=".json,application/json"></label>' +
+          '<label class="field"><span>备份口令</span><input id="backup-import-pass" type="password" autocomplete="off"></label>' +
+          '<p class="status-line" id="backup-import-status"></p>' +
+          '<div class="form-actions"><button class="btn btn-ghost btn-small" type="submit" id="backup-import-submit">从备份恢复</button></div>' +
+        '</div>' +
+      '</form>');
+    bindBackupForms();
+  }
+  function bindBackupForms() {
+    var exportForm = document.getElementById('backup-export-form');
+    var exportStatus = document.getElementById('backup-export-status');
+    var exportSubmit = document.getElementById('backup-export-submit');
+    function setExportStatus(message, kind) {
+      exportStatus.textContent = message;
+      exportStatus.className = 'status-line' + (kind ? ' ' + kind : '');
+    }
+    exportForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      setExportStatus('', '');
+      try {
+        var pass = document.getElementById('backup-export-pass').value;
+        var pass2 = document.getElementById('backup-export-pass2').value;
+        if (pass.length < 8) throw new Error('备份口令至少 8 位。');
+        if (pass !== pass2) throw new Error('两遍口令不一样。');
+        var trees = await Store.getAllTrees();
+        var drafts = await Store.getAllDrafts();
+        if (!trees.length && !drafts.length) throw new Error('本地还没有树或存稿可以备份。');
+        var messages = [];
+        for (var i = 0; i < trees.length; i++) {
+          var ms = await Store.getMessages(trees[i].id);
+          messages = messages.concat(ms);
+        }
+        var outbox = await Store.getAllOutbox();
+        exportSubmit.disabled = true;
+        setExportStatus('正在加密备份…', '');
+        var payload = { v: 1, exportedAt: Date.now(), trees: trees, messages: messages, outbox: outbox, drafts: drafts };
+        var envelope = await Core.encryptBackup(payload, pass);
+        var blob = new Blob([JSON.stringify(envelope)], { type: 'application/json' });
+        var d = new Date();
+        function p(n) { return String(n).padStart(2, '0'); }
+        var filename = 'shuxia-backup-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.json';
+        downloadBlob(blob, filename);
+        setExportStatus('加密备份已生成并开始下载。请妥善保存口令。', 'ok');
+      } catch (err) {
+        setExportStatus(errMsg(err), 'bad');
+      } finally {
+        exportSubmit.disabled = false;
+      }
+    });
+
+    var importForm = document.getElementById('backup-import-form');
+    var importStatus = document.getElementById('backup-import-status');
+    var importSubmit = document.getElementById('backup-import-submit');
+    function setImportStatus(message, kind) {
+      importStatus.textContent = message;
+      importStatus.className = 'status-line' + (kind ? ' ' + kind : '');
+    }
+    importForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      setImportStatus('', '');
+      try {
+        var fileInput = document.getElementById('backup-import-file');
+        var pass = document.getElementById('backup-import-pass').value;
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) throw new Error('请先选择备份文件。');
+        if (file.size > 30 * 1024 * 1024) throw new Error('备份文件太大了（超过 30MB）。');
+        if (!pass) throw new Error('请输入备份口令。');
+        importSubmit.disabled = true;
+        setImportStatus('正在读取并解密备份…', '');
+        var text = await readFileText(file);
+        var envelope;
+        try { envelope = JSON.parse(text); } catch (err) { throw new Error('这不是有效的备份文件（JSON 解析失败）。'); }
+        var payload = await Core.decryptBackup(envelope, pass);
+        if (!payload || payload.v !== 1 || !Array.isArray(payload.trees) || !Array.isArray(payload.messages)) throw new Error('备份内容格式不对。');
+        var treeIds = new Set();
+        for (var i = 0; i < payload.trees.length; i++) {
+          var t = payload.trees[i];
+          if (!t || typeof t.id !== 'string' || typeof t.publicKey !== 'string' || typeof t.ownerName !== 'string' ||
+              typeof t.plantedAt !== 'number' || typeof t.revealAt !== 'number' || !t.privateKeyJwk) {
+            throw new Error('备份里的树数据不完整。');
+          }
+          var expectedId = await Core.deriveTreeId(t.publicKey);
+          if (expectedId !== t.id) throw new Error('备份里的树编号校验失败。');
+          await Core.importPrivateJwk(t.privateKeyJwk);
+          t.treeName = Core.normalizeTreeName(typeof t.treeName === 'string' ? t.treeName : '');
+          if (!t.sourceCode) t.sourceCode = await Core.deriveSourceCode(t.ownerName, t.plantedAt, t.id);
+          treeIds.add(t.id);
+        }
+        for (var j = 0; j < payload.messages.length; j++) {
+          var m = payload.messages[j];
+          if (!m || typeof m.id !== 'string' || typeof m.treeId !== 'string' || typeof m.field !== 'string' || !treeIds.has(m.treeId)) {
+            throw new Error('备份里的信件格式不对。');
+          }
+          if (m.field.indexOf(Core.ENVELOPE_PREFIX) !== 0) throw new Error('备份里的信件不是《树下》的密文字段。');
+          if (typeof m.receivedAt !== 'number') m.receivedAt = Date.now();
+        }
+        var outboxList = Array.isArray(payload.outbox) ? payload.outbox : [];
+        for (var k = 0; k < outboxList.length; k++) {
+          var o = outboxList[k];
+          if (!o || typeof o.id !== 'string' || typeof o.field !== 'string') throw new Error('备份里的寄件箱格式不对。');
+          o.stickers = Art.normalizeStickers(o.stickers);
+        }
+        var draftList = Array.isArray(payload.drafts) ? payload.drafts : [];
+        for (var d = 0; d < draftList.length; d++) {
+          var dr = draftList[d];
+          if (!dr || typeof dr.id !== 'string' || typeof dr.text !== 'string' || typeof dr.sentAt !== 'number') {
+            throw new Error('备份里的存稿格式不对。');
+          }
+          if (typeof dr.senderName !== 'string') dr.senderName = '';
+          if (!Core.isOrnament(dr.ornament)) dr.ornament = 'ball';
+          dr.stickers = Art.normalizeStickers(dr.stickers);
+        }
+        await Store.putMany(payload.trees, payload.messages);
+        for (var q = 0; q < outboxList.length; q++) await Store.putOutbox(outboxList[q]);
+        for (var r = 0; r < draftList.length; r++) await Store.putDraft(draftList[r]);
+        setImportStatus('已恢复 ' + payload.trees.length + ' 棵树、' + payload.messages.length + ' 封收到的信、' + draftList.length + ' 封存稿和 ' + outboxList.length + ' 封寄出的信。', 'ok');
+        closeModal(true);
+        toast('备份已恢复。');
+        renderRoute();
+      } catch (err) {
+        setImportStatus(errMsg(err), 'bad');
+      } finally {
+        importSubmit.disabled = false;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Help
+  // ---------------------------------------------------------------------------
+  function openHelpModal() {
+    openModal(
+      modalHead('它是怎么运作的', '说明') +
+      '<div class="help-section"><h3>把祝福挂在树上</h3>' +
+        '<p>这是一个<b>没有服务器</b>的冬日信箱。树、私钥、收到的信、本地存稿和寄出的信，全都只保存在你自己的浏览器里；站点本身只托管一份静态页面。</p>' +
+        '<ul>' +
+          '<li><b>种树：</b>在你的浏览器里生成一对 EC 密钥。私钥只存在本机；请务必在「备份」里导出加密备份。</li>' +
+          '<li><b>送邀请：</b>把邀请链接或海报发给朋友。二维码里是这棵树的公钥、来源码和拆封时刻，不含私钥。</li>' +
+          '<li><b>写一封：</b>不用先拿邀请链接。朋友在首页点「写一封」，写下名字和文字，先以明文存在这台设备的「本地存稿」里；名字和写信时间就是这封信的来处。</li>' +
+          '<li><b>寄出：</b>选一封存稿点「寄给树主」，贴上你的邀请链接，才会在本机用你的公钥加密，得到一张带二维码的贺卡和一段以 XT1. 开头的密文字段。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或树名；贴纸可在写信时选择，也能在生成后继续调整。</li>' +
+          '<li><b>挂信：</b>朋友把贺卡或密文字段用微信/QQ 发给你；你在树页面点「导入回信」，上传图片或粘贴字段，信就挂上枝头。</li>' +
+        '</ul></div>' +
+      '<div class="help-section"><h3>存稿和寄出为什么要分开</h3>' +
+        '<p>写下来的文字先只给写信的人自己看，所以不需要加密，也不需要先拿邀请。存稿是明文的，只存在本机；点「寄给树主」时才询问邀请链接，并在本机用树主公钥把它封成贺卡。这里没有服务器替你传信，微信/QQ只当信封。贺卡正面只有 To、贴纸装饰和二维码，不显示留言原文、发信人、时间或树名；二维码和密文字段是加密后的内容，只有拥有私钥的树主能拆开。</p></div>' +
+      '<div class="help-section"><h3>拆封时刻</h3>' +
+        '<p>倒计时读取这台设备的本地时间，不联网校时。到点前，树上的信保持封存，页面里不会显示正文，也没有提前拆开的入口；到点后自动解封。注意：这只是页面逻辑，不是密码学时间锁，修改本机时间或直接操作本地数据不在防护范围内。</p></div>' +
+      '<div class="help-section"><h3>边界与注意事项</h3>' +
+        '<ul>' +
+          '<li>正文最多 ' + Core.MAX_TEXT_CHARS + ' 个字符、' + Core.MAX_TEXT_BYTES + ' 字节；发信人名字最多 ' + Core.MAX_NAME_CHARS + ' 个字符。贺卡最多贴 ' + Art.MAX_STICKERS + ' 张贴纸；暂不支持发送图片、语音和视频。</li>' +
+          '<li>清除站点数据、换浏览器或换设备前，请先导出口令加密的备份；没有备份就无法找回树和私钥。</li>' +
+          '<li>发信人的名字是自己填写的，没有身份核验；树主可以删除任意本地信件或整棵树。</li>' +
+          '<li>贺卡二维码可能在微信/QQ 压缩后变得难扫；请优先保存原图，扫不出来时请朋友复制「密文字段」。</li>' +
+          '<li>这张页面不发起网络请求、不统计、不加载外部字体与图片。请从 HTTPS 地址访问；在本地文件或某些内置浏览器中，WebCrypto、IndexedDB 或保存功能可能不可用。</li>' +
+        '</ul></div>' +
+      '<p class="modal-note">《树下》以 GPL-3.0-or-later 发布。源码和第三方组件许可见仓库文件。</p>');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Actions
+  // ---------------------------------------------------------------------------
+  async function handleAction(action, el, event) {
+    switch (action) {
+      case 'close-modal': closeModal(); return;
+      case 'open-help': openHelpModal(); return;
+      case 'start-write-from-invite': {
+        var hint = el.getAttribute('data-token');
+        try { if (hint) window.sessionStorage.setItem('shuxia_invite_hint_v1', hint); } catch (e) { /* ignore */ }
+        location.hash = '#/write';
+        return;
+      }
+      case 'open-backup': await openBackupModal(); return;
+      case 'open-create': openCreateModal(); return;
+      case 'open-promo': openPromoModal(); return;
+      case 'open-share': await openShareModal(el.getAttribute('data-tree-id')); return;
+      case 'open-import': {
+        var tree = await Store.getTree(el.getAttribute('data-tree-id'));
+        if (!tree) { toast('找不到这棵树。', true); return; }
+        openImportModal(tree); return;
+      }
+      case 'open-letter': await handleOpenLetter(el.getAttribute('data-tree-id'), el.getAttribute('data-message-id')); return;
+      case 'delete-tree': {
+        var treeId = el.getAttribute('data-tree-id');
+        var treeToDelete = await Store.getTree(treeId);
+        if (!treeToDelete) { toast('找不到这棵树。', true); return; }
+        openConfirm({
+          title: '删除这棵树？', danger: true, confirmText: '删除这棵树',
+          message: '「' + treeToDelete.treeName + '」的私钥、树上所有信和它的本地记录都会从这台设备上删除。没有备份就找不回来。',
+          onConfirm: async function () {
+            closeModal(true);
+            await Store.deleteTree(treeId);
+            toast('这棵树已经从这台设备上删除。');
+            if (location.hash === '#/') renderRoute(); else location.hash = '#/';
+          }
+        });
+        return;
+      }
+      case 'delete-message': {
+        var mTreeId = el.getAttribute('data-tree-id');
+        var messageId = el.getAttribute('data-message-id');
+        openConfirm({
+          title: '把这封信从树上取下？', danger: true, confirmText: '取下这封信',
+          message: '这封信的本地记录会从树上移除；如果朋友还留着贺卡或密文字段，以后仍可以重新导入。',
+          onConfirm: async function () {
+            closeModal(true);
+            await Store.deleteMessage(messageId);
+            toast('信已经取下。');
+            renderRoute();
+          }
+        });
+        return;
+      }
+      case 'open-seal-draft': await openSealDraftModal(el.getAttribute('data-id')); return;
+      case 'delete-draft': {
+        var draftId = el.getAttribute('data-id');
+        openConfirm({
+          title: '删除这封存稿？', danger: true, confirmText: '删除存稿',
+          message: '这封信还只存在这台设备的本地存稿里，删除后无法找回。',
+          onConfirm: async function () {
+            closeModal(true);
+            await Store.deleteDraft(draftId);
+            toast('存稿已经删除。');
+            if (location.hash === '#/write/' + encodeURIComponent(draftId)) location.hash = '#/write';
+            else renderRoute();
+          }
+        });
+        return;
+      }
+      case 'delete-outbox': {
+        var outId = el.getAttribute('data-id');
+        openConfirm({
+          title: '删除这封寄出的信？', danger: true, confirmText: '删除',
+          message: '它只会从你的本地寄件箱里消失；你已发给树主的贺卡或密文字段不会被远程删除。',
+          onConfirm: async function () {
+            closeModal(true);
+            await Store.deleteOutbox(outId);
+            toast('已从寄件箱删除。');
+            renderRoute();
+          }
+        });
+        return;
+      }
+      case 'toggle-result-sticker': {
+        var stickerId = el.getAttribute('data-sticker');
+        if (!Art.isSticker(stickerId)) return;
+        var outboxRecords = await Store.getAllOutbox();
+        var outRec = outboxRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
+        if (!outRec) { toast('找不到这封寄出的信。', true); return; }
+        var stickerList = Art.normalizeStickers(outRec.stickers);
+        var stickerAt = stickerList.findIndex(function (s) { return s.id === stickerId; });
+        if (stickerAt >= 0) {
+          stickerList.splice(stickerAt, 1);
+        } else {
+          if (stickerList.length >= Art.MAX_STICKERS) { toast('最多贴 ' + Art.MAX_STICKERS + ' 张贴纸。', true); return; }
+          stickerList = Art.addSticker(stickerList, stickerId);
+        }
+        outRec.stickers = stickerList;
+        await Store.putOutbox(outRec);
+        renderRoute();
+        return;
+      }
+      case 'confirm-yes': {
+        var fn = pendingConfirm;
+        pendingConfirm = null;
+        if (typeof fn === 'function') await fn();
+        return;
+      }
+      case 'confirm-import': {
+        var p = pendingImport;
+        pendingImport = null;
+        if (!p) { closeModal(); return; }
+        var existing = await Store.getMessage(p.dec.id);
+        if (existing) { closeModal(true); toast('这封信已经在这台设备上了。'); return; }
+        await Store.putMessage({ id: p.dec.id, treeId: p.treeId, field: p.field, receivedAt: Date.now() });
+        closeModal(true);
+        toast('信已经挂到树上了。');
+        renderRoute();
+        return;
+      }
+      case 'copy-target': {
+        var target = document.getElementById(el.getAttribute('data-target'));
+        if (!target) { toast('找不到要复制的内容。', true); return; }
+        await copyText(typeof target.value === 'string' ? target.value : target.textContent);
+        toast('已经复制。');
+        return;
+      }
+      case 'copy-outbox-field': {
+        var records = await Store.getAllOutbox();
+        var found = records.find(function (r) { return r.id === el.getAttribute('data-id'); });
+        if (!found) { toast('找不到这封寄出的信。', true); return; }
+        await copyText(found.field);
+        toast('密文字段已经复制。');
+        return;
+      }
+      case 'download-poster': {
+        var poster = posters.get(el.getAttribute('data-poster-key'));
+        if (!poster) { toast('海报还没有生成，请重新打开。', true); return; }
+        await downloadCanvas(poster.canvas, poster.filename);
+        toast('开始保存海报。');
+        return;
+      }
+      case 'share-result': {
+        var sharePoster = posters.get(el.getAttribute('data-poster-key'));
+        if (!sharePoster) { toast('贺卡还没有生成。', true); return; }
+        await shareCanvas(sharePoster.canvas, sharePoster.filename);
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Routing + boot
+  // ---------------------------------------------------------------------------
+  async function renderRoute() {
+    var seq = ++routeSeq;
+    stopTicker();
+    closeModal(true);
+    posters.clear();
+    pendingImport = null;
+    var route;
+    try { route = parseRoute(); }
+    catch (e) { appEl.innerHTML = errorView('这页打不开', '地址格式不对。'); return; }
+    appEl.innerHTML = loadingHtml();
+    try {
+      switch (route.name) {
+        case 'home': await routeHome(seq); break;
+        case 'tree': await routeTree(seq, route.id); break;
+        case 'invite': await routeInvite(seq, route.token); break;
+        case 'compose': {
+          try { window.sessionStorage.setItem('shuxia_invite_hint_v1', route.token); } catch (e) { /* ignore */ }
+          location.hash = '#/write';
+          return;
+        }
+        case 'write': await routeWrite(seq, route.id); break;
+        case 'result': await routeResult(seq, route.id); break;
+        case 'outbox': await routeOutbox(seq); break;
+        default:
+          document.title = '找不到这页 · 树下';
+          appEl.innerHTML = errorView('雪地里没有这页', '你打开的地址不存在。可以回到我的树重新开始。');
+          break;
+      }
+      if (seq === routeSeq) window.scrollTo(0, 0);
+    } catch (e) {
+      if (seq !== routeSeq) return;
+      document.title = '这一页出了点问题 · 树下';
+      appEl.innerHTML = errorView('这一页出了点问题', errMsg(e));
+    }
+  }
+
+  function init() {
+    initSnow();
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!el) return;
+      if (el.tagName === 'A') return;
+      if (el.disabled) return;
+      if (e.type === 'click') { if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') e.preventDefault(); }
+      var action = el.getAttribute('data-action');
+      Promise.resolve().then(function () { return handleAction(action, el, e); }).catch(function (err) { toast(errMsg(err), true); });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modalRoot.hidden) closeModal();
+    });
+    window.addEventListener('hashchange', function () { renderRoute(); });
+    renderRoute();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
