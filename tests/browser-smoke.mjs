@@ -460,6 +460,9 @@ async function run() {
     // Promo poster on home
     await owner.page.navigate(APP_URL + '#/');
     await owner.page.waitFor("document.querySelector('[data-action=\"open-promo\"]')", 'promo button');
+    await owner.page.waitFor("document.querySelector('.tree-card') && document.querySelector('.tree-grid')", 'existing tree listed on home after reload', 20000);
+    await owner.page.waitFor("document.querySelector('.hero-tree-chip') && document.querySelector('.hero-trees-label').textContent.includes('我的树')", 'quick tree entry visible above the fold on home');
+    await owner.page.screenshot('owner-home-with-tree.png');
     await owner.page.eval("document.querySelector('[data-action=\"open-promo\"]').click(); true");
     await owner.page.waitFor("document.querySelector('#promo-url')", 'promo modal');
     const promoUrl = await owner.page.eval("document.querySelector('#promo-url').value");

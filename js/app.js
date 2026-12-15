@@ -595,6 +595,15 @@
     var treeSection = hasTrees
       ? '<section class="section"><div class="section-head"><h2>我的树</h2><span>' + trees.length + ' 棵本地树</span></div><div class="tree-grid">' + cards + '</div></section>'
       : '';
+    var quickTrees = hasTrees
+      ? '<div class="hero-trees" aria-label="我的树快捷入口">' +
+          '<span class="hero-trees-label">我的树 · ' + trees.length + ' 棵</span>' +
+          trees.slice(0, 3).map(function (t, i) {
+            return '<a class="hero-tree-chip" href="#/tree/' + esc(t.id) + '"><span class="chip-dot" aria-hidden="true"></span><span class="chip-name">' + esc(t.treeName) + '</span><span class="chip-count">' + counts[i] + ' 封</span></a>';
+          }).join('') +
+          (trees.length > 3 ? '<span class="hero-trees-more">还有 ' + (trees.length - 3) + ' 棵</span>' : '') +
+        '</div>'
+      : '';
     var html =
       '<div class="view">' +
         '<section class="hero hero-scene">' +
@@ -604,6 +613,7 @@
             '<h1>把祝福<br>挂在树上。</h1>' +
             '<p class="lead">种一棵只属于你的圣诞树。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手挂上枝头。</p>' +
             '<div class="hero-actions">' + primary + secondary + '<a class="btn btn-ghost btn-scene" href="#/write">' + iconSvg('letter') + '写一封</a></div>' +
+            quickTrees +
             '<p class="hero-note">不用等邀请：随时可以先「写一封」，信会先存在这台设备里；拿到树主的邀请链接后再选它寄出。收到邀请也可以直接在邀请页写。</p>' +
           '</div>' +
           '<div class="hero-art">' + buildTreeStage(null, theme) + '</div>' +
