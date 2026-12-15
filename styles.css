@@ -39,7 +39,7 @@ body {
   overflow-x: hidden;
 }
 body.modal-open { overflow: hidden; }
-#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: 0.6; }
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; opacity: 0.86; }
 .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .svg-defs svg { position: absolute; width: 0; height: 0; }
 .site-header, .app, .site-footer { position: relative; z-index: 1; }
@@ -446,5 +446,5 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.75; font-size: 15
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
-  #snow { display: none; }
+  #snow { opacity: 0.55; }
 }

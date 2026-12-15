@@ -349,47 +349,157 @@
   function initSnow() {
     var canvas = document.getElementById('snow');
     if (!canvas || !canvas.getContext) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
-    var w = 0, h = 0, flakes = [], raf = 0;
+    var reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var w = 0, h = 0, flakes = [], raf = 0, lastTime = 0, time = 0, resizeRaf = 0;
+
+    // 预渲染一朵柔和的大雪花，近景飘雪用径向渐变保持轻盈，不逐帧做 blur。
+    var softSprite = document.createElement('canvas');
+    softSprite.width = 64; softSprite.height = 64;
+    var sctx = softSprite.getContext('2d');
+    if (sctx) {
+      var grad = sctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255, 252, 242, 0.95)');
+      grad.addColorStop(0.3, 'rgba(248, 245, 232, 0.58)');
+      grad.addColorStop(0.65, 'rgba(231, 236, 224, 0.16)');
+      grad.addColorStop(1, 'rgba(231, 236, 224, 0)');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 64, 64);
+    }
+
+    function flake(layer, initial) {
+      var f = { layer: layer, phase: Math.random() * Math.PI * 2, color: Math.random() < 0.22 ? '#f0dfbd' : '#eef3e8' };
+      if (layer === 0) {
+        f.r = 0.55 + Math.random() * 0.8;
+        f.speed = 13 + Math.random() * 20;
+        f.sway = 5 + Math.random() * 10;
+        f.alpha = 0.16 + Math.random() * 0.28;
+      } else if (layer === 1) {
+        f.r = 1.25 + Math.random() * 1.35;
+        f.speed = 26 + Math.random() * 24;
+        f.sway = 9 + Math.random() * 16;
+        f.alpha = 0.28 + Math.random() * 0.32;
+      } else {
+        f.r = 2.5 + Math.random() * 2.4;
+        f.speed = 42 + Math.random() * 34;
+        f.sway = 14 + Math.random() * 20;
+        f.alpha = 0.12 + Math.random() * 0.18;
+      }
+      f.swayFreq = 0.35 + Math.random() * 0.65;
+      f.twinkle = 0.5 + Math.random() * 1.4;
+      f.drift = Math.random() * 10 - 5;
+      f.x = Math.random() * w;
+      f.y = initial ? Math.random() * h : -12 - Math.random() * 40;
+      return f;
+    }
+
+    function populate() {
+      var area = w * h;
+      var counts = [
+        Math.min(128, Math.max(44, Math.round(area / 14000))),
+        Math.min(34, Math.max(11, Math.round(area / 42000))),
+        Math.min(10, Math.max(3, Math.round(area / 185000)))
+      ];
+      flakes = [];
+      for (var layer = 0; layer < counts.length; layer++) {
+        for (var i = 0; i < counts[layer]; i++) flakes.push(flake(layer, true));
+      }
+      // 让大气泡更可能出现在画面四周，不挡住中间内容。
+      flakes.sort(function (a, b) { return a.layer - b.layer; });
+    }
+
     function resize() {
       var dpr = Math.min(2, window.devicePixelRatio || 1);
       w = window.innerWidth; h = window.innerHeight;
       canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var count = Math.min(90, Math.max(26, Math.floor(w / 18)));
-      flakes = [];
-      for (var i = 0; i < count; i++) {
-        flakes.push({
-          x: Math.random() * w, y: Math.random() * h,
-          r: Math.random() * 1.7 + 0.45, speed: Math.random() * 0.32 + 0.12,
-          drift: Math.random() * 0.24 - 0.12, alpha: Math.random() * 0.45 + 0.16,
-          phase: Math.random() * Math.PI * 2
-        });
+      populate();
+      draw();
+    }
+
+    function step(dt) {
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.y += f.speed * dt;
+        f.x += (f.drift + Math.sin(time * f.swayFreq + f.phase) * f.sway) * dt;
+        var margin = 10 + f.r * 3;
+        if (f.y > h + margin) {
+          f.y = -margin;
+          f.x = Math.random() * w;
+        }
+        if (f.x < -margin) f.x = w + margin;
+        else if (f.x > w + margin) f.x = -margin;
       }
     }
-    function frame(t) {
-      raf = window.requestAnimationFrame(frame);
+
+    function draw() {
+      if (!w || !h) return;
       ctx.clearRect(0, 0, w, h);
       for (var i = 0; i < flakes.length; i++) {
         var f = flakes[i];
-        f.y += f.speed;
-        f.x += f.drift + Math.sin(t / 1600 + f.phase) * 0.08;
-        if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
-        if (f.x < -6) f.x = w + 6; else if (f.x > w + 6) f.x = -6;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(231,236,224,' + f.alpha + ')';
-        ctx.fill();
+        var twinkle = 0.82 + 0.18 * Math.sin(time * f.twinkle + f.phase);
+        ctx.globalAlpha = f.alpha * twinkle;
+        if (f.layer === 2 && sctx) {
+          var size = f.r * 5.2;
+          ctx.drawImage(softSprite, f.x - size / 2, f.y - size / 2, size, size);
+        } else {
+          ctx.fillStyle = f.color;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+          if (f.layer === 1) {
+            // 中景雪花带一点微光，比纯圆点更像真正的雪。
+            ctx.globalAlpha = f.alpha * twinkle * 0.28;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
+      ctx.globalAlpha = 1;
     }
-    function start() { if (!raf) raf = window.requestAnimationFrame(frame); }
-    function stop() { if (raf) { window.cancelAnimationFrame(raf); raf = 0; } }
+
+    function frame(now) {
+      raf = 0;
+      if (reduceQuery && reduceQuery.matches) { draw(); return; }
+      if (!lastTime) lastTime = now;
+      var dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      time += dt;
+      step(dt);
+      draw();
+      raf = window.requestAnimationFrame(frame);
+    }
+
+    function start() {
+      if (raf || (reduceQuery && reduceQuery.matches)) return;
+      raf = window.requestAnimationFrame(frame);
+    }
+    function stop() {
+      if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
+      lastTime = 0;
+    }
+    function scheduleResize() {
+      if (resizeRaf) return;
+      resizeRaf = window.requestAnimationFrame(function () { resizeRaf = 0; resize(); });
+    }
+
     resize();
     start();
-    window.addEventListener('resize', resize);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+    window.addEventListener('resize', scheduleResize);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stop();
+      else { lastTime = 0; start(); }
+    });
+    if (reduceQuery) {
+      var onMotionChange = function () {
+        if (reduceQuery.matches) { stop(); draw(); }
+        else { lastTime = 0; start(); }
+      };
+      if (reduceQuery.addEventListener) reduceQuery.addEventListener('change', onMotionChange);
+      else if (reduceQuery.addListener) reduceQuery.addListener(onMotionChange);
+    }
   }
 
   // ---------------------------------------------------------------------------
