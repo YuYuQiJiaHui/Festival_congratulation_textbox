@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 280" preserveAspectRatio="xMidYMax meet">
+  <defs>
+    <linearGradient id="redBox" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9d3438"/>
+      <stop offset="1" stop-color="#5f1c22"/>
+    </linearGradient>
+    <linearGradient id="greenBox" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#25563d"/>
+      <stop offset="1" stop-color="#0d291b"/>
+    </linearGradient>
+    <linearGradient id="creamBox" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8c199"/>
+      <stop offset="1" stop-color="#aa8f62"/>
+    </linearGradient>
+    <linearGradient id="goldRibbon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f0d9a5"/>
+      <stop offset="1" stop-color="#c19a58"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="230" cy="264" rx="216" ry="14" fill="#010604" opacity=".5"/>
+  <g>
+    <rect x="28" y="168" width="126" height="92" rx="6" fill="url(#redBox)"/>
+    <rect x="22" y="154" width="138" height="24" rx="5" fill="#a83c3f"/>
+    <rect x="80" y="154" width="20" height="106" fill="url(#goldRibbon)"/>
+    <rect x="22" y="200" width="138" height="16" fill="url(#goldRibbon)"/>
+    <path d="M90 154 C65 122 37 138 58 160 C74 166 88 160 90 154Z" fill="#ebd39e"/>
+    <path d="M90 154 C115 122 143 138 122 160 C106 166 92 160 90 154Z" fill="#d4b47b"/>
+    <circle cx="90" cy="154" r="9" fill="#f4e1b8"/>
+    <path d="M24 154 Q90 140 156 154 L156 164 Q90 150 24 164Z" fill="#f0f7f3" opacity=".32"/>
+  </g>
+  <g>
+    <rect x="150" y="118" width="160" height="142" rx="8" fill="url(#greenBox)"/>
+    <rect x="142" y="102" width="176" height="28" rx="6" fill="#163d2a"/>
+    <rect x="218" y="102" width="24" height="158" fill="url(#goldRibbon)"/>
+    <rect x="142" y="160" width="176" height="18" fill="url(#goldRibbon)"/>
+    <path d="M230 102 C200 64 168 86 194 108 C210 114 222 108 230 102Z" fill="#ebd39e"/>
+    <path d="M230 102 C260 64 292 86 266 108 C250 114 238 108 230 102Z" fill="#d4b47b"/>
+    <path d="M224 104 C214 124 212 134 206 142 L218 140 C222 131 228 118 230 110Z" fill="#cba96e"/>
+    <path d="M236 104 C246 124 248 134 254 142 L242 140 C238 131 232 118 230 110Z" fill="#b8935b"/>
+    <circle cx="230" cy="102" r="11" fill="#f4e1b8"/>
+    <path d="M144 102 Q230 84 316 102 L316 114 Q230 96 144 114Z" fill="#f0f7f3" opacity=".34"/>
+  </g>
+  <g>
+    <rect x="302" y="184" width="118" height="76" rx="6" fill="url(#creamBox)"/>
+    <rect x="296" y="172" width="130" height="22" rx="5" fill="#c9ae7d"/>
+    <rect x="352" y="172" width="18" height="88" fill="#96383a"/>
+    <rect x="296" y="210" width="130" height="14" fill="#96383a"/>
+    <path d="M361 172 C340 146 314 160 334 178 C346 184 357 178 361 172Z" fill="#aa4a4c"/>
+    <path d="M361 172 C382 146 408 160 388 178 C376 184 365 178 361 172Z" fill="#8c3235"/>
+    <circle cx="361" cy="172" r="8" fill="#c65a5a"/>
+    <path d="M298 172 Q361 160 424 172 L424 180 Q361 168 298 180Z" fill="#f0f7f3" opacity=".3"/>
+  </g>
+  <g fill="#eef6f0" opacity=".55">
+    <circle cx="58" cy="116" r="2"/><circle cx="130" cy="82" r="1.5"/><circle cx="282" cy="62" r="1.8"/>
+    <circle cx="386" cy="126" r="1.6"/><circle cx="418" cy="150" r="1.2"/>
+  </g>
+</svg>

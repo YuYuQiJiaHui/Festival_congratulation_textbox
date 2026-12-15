@@ -29,6 +29,7 @@
     if (typeof t.id !== 'string' || !ID_PATTERN.test(t.id)) throw new Error('主题 id 不合法。');
     t.tokens = (t.tokens && typeof t.tokens === 'object') ? t.tokens : {};
     t.background = (t.background && typeof t.background === 'object') ? t.background : {};
+    t.art = (t.art && typeof t.art === 'object') ? t.art : {};
     t.tree = (t.tree && typeof t.tree === 'object') ? t.tree : {};
     t.decor = (t.decor && typeof t.decor === 'object') ? t.decor : {};
     t.emoji = (t.emoji && typeof t.emoji === 'object') ? t.emoji : { review: 'pending', items: [] };
@@ -110,13 +111,69 @@
       '--serif': '"Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "SimSun", Georgia, serif',
       '--sans': '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Heiti SC", "Segoe UI", system-ui, sans-serif',
       '--mono': 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace',
-      '--shadow': '0 24px 70px rgba(0, 0, 0, 0.34)'
+      '--shadow': '0 24px 70px rgba(0, 0, 0, 0.34)',
+      '--scene-top': '#10261b',
+      '--scene-mid': '#08150f',
+      '--scene-bottom': '#020705',
+      '--scene-glow': 'rgba(231, 200, 143, 0.16)',
+      '--scene-veil': 'rgba(3, 9, 6, 0.24)'
     },
     metaColor: '#07110c',
     background: {
-      css: 'radial-gradient(ellipse 85% 55% at 50% -12%, rgba(45, 94, 66, 0.55), transparent 62%), radial-gradient(ellipse 48% 40% at 100% 8%, rgba(231, 200, 143, 0.08), transparent 70%), radial-gradient(ellipse 55% 45% at -5% 35%, rgba(80, 130, 105, 0.12), transparent 70%), linear-gradient(180deg, #07110c 0%, #0a1711 45%, #050b08 100%)',
-      // Layered scene art lands here in P1. Each layer is local: CSS, reviewed emoji or hashed images.
-      layers: []
+      css: 'radial-gradient(ellipse 85% 55% at 50% -12%, rgba(45, 94, 66, 0.52), transparent 62%), radial-gradient(ellipse 48% 40% at 100% 8%, rgba(231, 200, 143, 0.09), transparent 70%), radial-gradient(ellipse 55% 45% at -5% 35%, rgba(80, 130, 105, 0.12), transparent 70%), linear-gradient(180deg, #07110c 0%, #0a1711 45%, #050b08 100%)',
+      scene: 'christmas-night',
+      layers: [
+        { type: 'div', className: 'scene-moon' },
+        { type: 'image', src: 'scene-hills.svg', className: 'scene-hills' },
+        { type: 'image', src: 'scene-pines.svg', className: 'scene-pines scene-pines-left' },
+        { type: 'image', src: 'scene-pines.svg', className: 'scene-pines scene-pines-right' },
+        { type: 'image', src: 'scene-cabin.svg', className: 'scene-cabin' },
+        { type: 'image', src: 'scene-gifts.svg', className: 'scene-gifts scene-gifts-left' },
+        { type: 'image', src: 'scene-gifts.svg', className: 'scene-gifts scene-gifts-right' },
+        { type: 'image', src: 'scene-snowfield.svg', className: 'scene-snowfield' }
+      ],
+      hero: {
+        garland: 'scene-garland.svg',
+        wreath: 'scene-wreath.svg',
+        gifts: 'scene-gifts.svg'
+      }
+    },
+    art: {
+      ink: '#08110d',
+      gold: '#e7c88f',
+      text: '#f1e8d5',
+      muted: 'rgba(239, 230, 212, 0.70)',
+      sceneTop: '#10261b',
+      sceneMid: '#08150f',
+      sceneBottom: '#020705',
+      sceneGlowWarm: 'rgba(231, 200, 143, 0.14)',
+      sceneGlowCool: 'rgba(130, 190, 150, 0.055)',
+      frame: 'rgba(231, 200, 143, 0.28)',
+      frameSoft: 'rgba(231, 200, 143, 0.10)',
+      ground: 'rgba(165, 210, 185, 0.09)',
+      starCore: '#efe1bd',
+      starGlow: 'rgba(239, 225, 189, 0.55)',
+      tree: '#8fbf9f',
+      treeLine: 'rgba(120, 170, 135, 0.9)',
+      paper: '#f6efe0',
+      paperLight: '#fcf7ec',
+      paperMid: '#f4ebd8',
+      paperShade: '#eadcc3',
+      paperInk: '#2e2117',
+      paperInkSoft: '#33241a',
+      paperMuted: '#6f5438',
+      paperFaint: '#9b7a56',
+      accent: '#9a6b38',
+      accentSoft: 'rgba(142, 100, 48, 0.42)',
+      accentLine: 'rgba(142, 100, 48, 0.30)',
+      accentFaint: 'rgba(142, 100, 48, 0.18)',
+      grainLight: '#ffffff',
+      grainDark: '#6d4b2a',
+      wash: 'rgba(255, 252, 240, 0.35)',
+      seal: '#a43b3b',
+      qrBg: '#fcfaf5',
+      headerMuted: 'rgba(239, 230, 212, 0.48)',
+      footerMuted: 'rgba(239, 230, 212, 0.42)'
     },
     tree: {
       ariaLabel: '一棵挂着灯和祝福的圣诞树',
@@ -138,7 +195,15 @@
         { top: 172, base: 326, hw: 110, grad: 'url(#treeTierGrad)', lights: [[148, 236, 2.1, ''], [252, 244, 2.2, ''], [176, 282, 2, '#f4eee0'], [224, 290, 2.1, ''], [200, 310, 2.2, '']] },
         { top: 120, base: 258, hw: 80, grad: 'url(#treeTierGrad2)', lights: [[168, 170, 2.1, ''], [232, 186, 2.2, '#f4eee0'], [200, 222, 2, '']] },
         { top: 76, base: 192, hw: 52, grad: 'url(#treeTierGrad)', lights: [[200, 104, 2, '#f4eee0'], [184, 136, 2.1, ''], [216, 148, 2.2, '']] }
-      ]
+      ],
+      base: {
+        snow: true,
+        gifts: [
+          { x: 110, y: 494, w: 48, h: 34, color: '#9f373a', ribbon: '#e7c88f', rot: -5 },
+          { x: 200, y: 504, w: 58, h: 42, color: '#1f4b34', ribbon: '#e7c88f', rot: 0 },
+          { x: 294, y: 496, w: 42, h: 30, color: '#d9c39b', ribbon: '#9a3a3c', rot: 5 }
+        ]
+      }
     },
     ornaments: ['ball', 'star', 'bell', 'candy', 'envelope', 'snowflake', 'pinecone', 'moon'],
     decor: {

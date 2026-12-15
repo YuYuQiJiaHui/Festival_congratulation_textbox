@@ -15,8 +15,9 @@
   var Store = window.ShuxiaStore;
   var Art = window.ShuxiaArt;
   var Themes = window.ShuxiaThemes;
+  var Scene = window.ShuxiaScene;
 
-  if (!Core || !Store || !Art || !Themes) {
+  if (!Core || !Store || !Art || !Themes || !Scene) {
     if (appEl) appEl.innerHTML = '<section class="view-error glass"><h1>脚本没有完整加载</h1><p>请刷新页面；如果仍然失败，请确认所有 js 与 vendor 文件都已随站点一起部署。</p></section>';
     return;
   }
@@ -68,6 +69,15 @@
     catch (e) { return location.origin + location.pathname; }
   }
   function inviteUrl(token) { return siteUrl() + '#/invite/' + token; }
+  function iconSvg(name) {
+    var icons = {
+      tree: '<path d="M12 2 15 7h-2l3.5 6H14l3 6h-4v3h-2v-3H7l3-6H7.5L11 7H9l3-5z" fill="currentColor"/>',
+      book: '<path d="M4 5.5c2.6-.8 5.3-.3 8 1.3 2.7-1.6 5.4-2.1 8-1.3v12c-2.6-.8-5.3-.3-8 1.3-2.7-1.6-5.4-2.1-8-1.3v-12Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.8v12" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+      letter: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+    };
+    var body = icons[name] || '';
+    return body ? '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>' : '';
+  }
   function encodeHashPart(value) { return encodeURIComponent(String(value)); }
 
   async function copyText(text) {
@@ -242,6 +252,33 @@
       '<g class="tree-snow" fill="none" stroke="#eef5ea" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round">' + snow + '</g>' +
       lights + '</g>';
   }
+  function treeBaseHtml(tree, theme) {
+    var fallback = Themes.get(Themes.DEFAULT_ID).tree;
+    var base = (tree && tree.base) || fallback.base || {};
+    var parts = '';
+    if (base.snow !== false) {
+      parts += '<ellipse cx="200" cy="488" rx="150" ry="18" fill="rgba(222,236,227,0.24)"/>' +
+        '<path d="M66 494 Q130 474 200 482 Q270 472 334 494 Q270 504 200 502 Q130 504 66 494Z" fill="rgba(222,236,227,0.18)"/>';
+    }
+    (Array.isArray(base.gifts) ? base.gifts : []).forEach(function (g) {
+      var x = Number(g.x) || 200, y = Number(g.y) || 496;
+      var w = Math.max(18, Number(g.w) || 46), h = Math.max(14, Number(g.h) || 32);
+      var rot = Number(g.rot) || 0;
+      var color = esc(g.color || '#9f373a');
+      var ribbon = esc(g.ribbon || '#e7c88f');
+      var rw = Math.max(4, w * 0.17), rh = Math.max(3, h * 0.16);
+      parts += '<g transform="translate(' + x + ' ' + y + ') rotate(' + rot + ')" filter="url(#tierShadow)">' +
+        '<rect x="' + (-w / 2).toFixed(2) + '" y="' + (-h).toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" rx="3.5" fill="' + color + '"/>' +
+        '<rect x="' + (-w / 2 - 2).toFixed(2) + '" y="' + (-h - 3).toFixed(2) + '" width="' + (w + 4).toFixed(2) + '" height="' + (h * 0.26).toFixed(2) + '" rx="2.5" fill="' + color + '" opacity="0.78"/>' +
+        '<rect x="' + (-rw / 2).toFixed(2) + '" y="' + (-h).toFixed(2) + '" width="' + rw.toFixed(2) + '" height="' + h.toFixed(2) + '" fill="' + ribbon + '"/>' +
+        '<rect x="' + (-w / 2).toFixed(2) + '" y="' + (-h * 0.62 - rh / 2).toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + rh.toFixed(2) + '" fill="' + ribbon + '"/>' +
+        '<circle cx="' + (-rw * 0.7).toFixed(2) + '" cy="' + (-h - 1).toFixed(2) + '" r="' + (rw * 0.55).toFixed(2) + '" fill="' + ribbon + '"/>' +
+        '<circle cx="' + (rw * 0.7).toFixed(2) + '" cy="' + (-h - 1).toFixed(2) + '" r="' + (rw * 0.55).toFixed(2) + '" fill="' + ribbon + '"/>' +
+        '<circle cx="0" cy="' + (-h - 1).toFixed(2) + '" r="' + (rw * 0.35).toFixed(2) + '" fill="' + ribbon + '"/>' +
+        '</g>';
+    });
+    return parts;
+  }
   function treeSvgHtml(theme) {
     theme = theme || Themes.current();
     var tree = theme.tree || {};
@@ -257,6 +294,7 @@
       '<path d="M187 420 C190 444 184 470 176 482 Q200 492 224 482 C216 470 210 444 213 420Z" fill="url(#trunkGrad)"/>' +
       '<path d="M192 450 Q198 462 194 478 M208 450 Q202 462 206 478" fill="none" stroke="#3d2b1c" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round"/>' +
       tiersHtml +
+      treeBaseHtml(tree, theme) +
       '<g class="tree-star"><circle cx="200" cy="44" r="31" fill="url(#starGlow)"/><use href="#orn-' + starId + '" x="170" y="14" width="60" height="60"></use></g>' +
       '</svg>';
   }
@@ -350,6 +388,17 @@
   // ---------------------------------------------------------------------------
   // Snow
   // ---------------------------------------------------------------------------
+  function snowConfig() {
+    var theme = Themes.current() || {};
+    var s = theme.snow || {};
+    var colors = Array.isArray(s.colors) && s.colors.length ? s.colors : ['#eef3e8', '#f0dfbd'];
+    return {
+      enabled: s.enabled !== false,
+      colors: colors,
+      density: Number(s.densityScale) > 0 ? Number(s.densityScale) : 1,
+      speed: Number(s.speedScale) > 0 ? Number(s.speedScale) : 1
+    };
+  }
   function initSnow() {
     var canvas = document.getElementById('snow');
     if (!canvas || !canvas.getContext) return;
@@ -357,6 +406,7 @@
     if (!ctx) return;
     var reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     var w = 0, h = 0, flakes = [], raf = 0, lastTime = 0, time = 0, resizeRaf = 0;
+    var cfg = snowConfig();
 
     // 预渲染一朵柔和的大雪花，近景飘雪用径向渐变保持轻盈，不逐帧做 blur。
     var softSprite = document.createElement('canvas');
@@ -373,20 +423,20 @@
     }
 
     function flake(layer, initial) {
-      var f = { layer: layer, phase: Math.random() * Math.PI * 2, color: Math.random() < 0.22 ? '#f0dfbd' : '#eef3e8' };
+      var f = { layer: layer, phase: Math.random() * Math.PI * 2, color: Math.random() < 0.22 ? cfg.colors[1 % cfg.colors.length] : cfg.colors[0] };
       if (layer === 0) {
         f.r = 0.55 + Math.random() * 0.8;
-        f.speed = 13 + Math.random() * 20;
+        f.speed = (13 + Math.random() * 20) * cfg.speed;
         f.sway = 5 + Math.random() * 10;
         f.alpha = 0.16 + Math.random() * 0.28;
       } else if (layer === 1) {
         f.r = 1.25 + Math.random() * 1.35;
-        f.speed = 26 + Math.random() * 24;
+        f.speed = (26 + Math.random() * 24) * cfg.speed;
         f.sway = 9 + Math.random() * 16;
         f.alpha = 0.28 + Math.random() * 0.32;
       } else {
         f.r = 2.5 + Math.random() * 2.4;
-        f.speed = 42 + Math.random() * 34;
+        f.speed = (42 + Math.random() * 34) * cfg.speed;
         f.sway = 14 + Math.random() * 20;
         f.alpha = 0.12 + Math.random() * 0.18;
       }
@@ -406,8 +456,11 @@
         Math.min(10, Math.max(3, Math.round(area / 185000)))
       ];
       flakes = [];
+      if (!cfg.enabled) return;
       for (var layer = 0; layer < counts.length; layer++) {
-        for (var i = 0; i < counts[layer]; i++) flakes.push(flake(layer, true));
+        var count = Math.round(counts[layer] * cfg.density);
+        count = Math.max(layer === 2 ? 1 : 4, Math.min(counts[layer] * 2, count));
+        for (var i = 0; i < count; i++) flakes.push(flake(layer, true));
       }
       // 让大气泡更可能出现在画面四周，不挡住中间内容。
       flakes.sort(function (a, b) { return a.layer - b.layer; });
@@ -466,6 +519,7 @@
 
     function frame(now) {
       raf = 0;
+      if (!cfg.enabled) { draw(); return; }
       if (reduceQuery && reduceQuery.matches) { draw(); return; }
       if (!lastTime) lastTime = now;
       var dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -477,7 +531,7 @@
     }
 
     function start() {
-      if (raf || (reduceQuery && reduceQuery.matches)) return;
+      if (raf || !cfg.enabled || (reduceQuery && reduceQuery.matches)) return;
       raf = window.requestAnimationFrame(frame);
     }
     function stop() {
@@ -492,14 +546,22 @@
     resize();
     start();
     window.addEventListener('resize', scheduleResize);
+    document.documentElement.addEventListener('shuxia:themechange', function () {
+      cfg = snowConfig();
+      lastTime = 0;
+      populate();
+      draw();
+      if (cfg.enabled && !document.hidden) start();
+      else stop();
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) stop();
-      else { lastTime = 0; start(); }
+      else if (cfg.enabled) { lastTime = 0; start(); }
     });
     if (reduceQuery) {
       var onMotionChange = function () {
         if (reduceQuery.matches) { stop(); draw(); }
-        else { lastTime = 0; start(); }
+        else if (cfg.enabled) { lastTime = 0; start(); }
       };
       if (reduceQuery.addEventListener) reduceQuery.addEventListener('change', onMotionChange);
       else if (reduceQuery.addListener) reduceQuery.addListener(onMotionChange);
@@ -517,11 +579,11 @@
     document.title = '树下 · 把祝福挂上树';
     var hasTrees = trees.length > 0;
     var primary = hasTrees
-      ? '<a class="btn btn-primary" href="#/tree/' + esc(trees[0].id) + '">回到我的树</a>'
-      : '<button class="btn btn-primary" type="button" data-action="open-create">种下第一棵树</button>';
+      ? '<a class="btn btn-primary btn-scene" href="#/tree/' + esc(trees[0].id) + '">' + iconSvg('tree') + '回到我的树</a>'
+      : '<button class="btn btn-primary btn-scene" type="button" data-action="open-create">' + iconSvg('tree') + '种下第一棵树</button>';
     var secondary = hasTrees
-      ? '<button class="btn btn-ghost" type="button" data-action="open-create">再种一棵</button>'
-      : '<button class="btn btn-ghost" type="button" data-action="open-help">先看看它是怎么用的</button>';
+      ? '<button class="btn btn-ghost btn-scene" type="button" data-action="open-create">' + iconSvg('tree') + '再种一棵</button>'
+      : '<button class="btn btn-ghost btn-scene" type="button" data-action="open-help">' + iconSvg('book') + '先看看它是怎么用的</button>';
     var cards = trees.map(function (t, i) {
       return '<a class="tree-card glass" href="#/tree/' + esc(t.id) + '">' +
         '<div class="tree-card-top">' + miniTreeSvg() + '<span class="tree-card-name">' + esc(t.treeName) + '</span>' +
@@ -535,12 +597,13 @@
       : '';
     var html =
       '<div class="view">' +
-        '<section class="hero glass">' +
+        '<section class="hero hero-scene">' +
+          Scene.heroDecor(theme) +
           '<div class="hero-copy">' +
             '<p class="eyebrow">SHUXIA · 树下</p>' +
             '<h1>把祝福<br>挂在树上。</h1>' +
             '<p class="lead">种一棵只属于你的圣诞树。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手挂上枝头。</p>' +
-            '<div class="hero-actions">' + primary + secondary + '<a class="btn btn-ghost" href="#/write">写一封</a></div>' +
+            '<div class="hero-actions">' + primary + secondary + '<a class="btn btn-ghost btn-scene" href="#/write">' + iconSvg('letter') + '写一封</a></div>' +
             '<p class="hero-note">不用等邀请：随时可以先「写一封」，信会先存在这台设备里；拿到树主的邀请链接后再选它寄出。收到邀请也可以直接在邀请页写。</p>' +
           '</div>' +
           '<div class="hero-art">' + buildTreeStage(null, theme) + '</div>' +
@@ -556,7 +619,7 @@
         '</section>' +
         '<section class="callout glass">' +
           '<div><h3>把《树下》分享给朋友</h3><p>宣传海报上的二维码只编码本站地址；它由你的浏览器本地生成，不经过任何第三方，也不会写死域名。</p></div>' +
-          '<button class="btn btn-ghost" type="button" data-action="open-promo">生成宣传二维码</button>' +
+          '<button class="btn btn-ghost btn-scene" type="button" data-action="open-promo">生成宣传二维码</button>' +
         '</section>' +
       '</div>';
     appEl.innerHTML = html;
@@ -616,8 +679,8 @@
         '<div class="view-top">' +
           '<a class="back-link" href="#/">← 我的树</a>' +
           '<div class="view-actions">' +
-            '<button class="btn btn-ghost btn-small" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">邀请朋友</button>' +
-            '<button class="btn btn-ghost btn-small" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">导入回信</button>' +
+            '<button class="btn btn-ghost btn-small btn-scene" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '邀请朋友</button>' +
+            '<button class="btn btn-ghost btn-small btn-scene" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '导入回信</button>' +
           '</div>' +
         '</div>' +
         '<div class="tree-layout">' +
@@ -632,8 +695,8 @@
               countdownHtml(tree.revealAt) +
               '<p class="side-note">邀请朋友打开链接，写下一封寄给你的信。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会挂到树上。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或树名。</p>' +
               '<div class="button-col">' +
-                '<button class="btn btn-primary" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">邀请朋友来挂祝福</button>' +
-                '<button class="btn btn-ghost" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">导入朋友的回信</button>' +
+                '<button class="btn btn-primary btn-scene" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '邀请朋友来挂祝福</button>' +
+                '<button class="btn btn-ghost btn-scene" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '导入朋友的回信</button>' +
               '</div>' +
               '<p class="side-warning">密钥只保存在这台设备的浏览器里。清除站点数据、换设备或换浏览器之前，请先备份；没有备份，树和信都找不回来。</p>' +
               '<div class="button-row">' +
@@ -674,8 +737,8 @@
             '<p class="invite-tree-name">「' + esc(invite.treeName) + '」</p>' +
             '<p class="invite-desc">树上还空着。写下一份祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给树主。</p>' +
             '<div class="button-row invite-write-row">' +
-              '<button id="invite-write" class="btn btn-primary" type="button" data-action="start-write-from-invite" data-token="' + esc(token) + '">写一封祝福</button>' +
-              '<button class="btn btn-ghost" type="button" data-action="open-help">先看看说明</button>' +
+              '<button id="invite-write" class="btn btn-primary btn-scene" type="button" data-action="start-write-from-invite" data-token="' + esc(token) + '">' + iconSvg('letter') + '写一封祝福</button>' +
+              '<button class="btn btn-ghost btn-scene" type="button" data-action="open-help">' + iconSvg('book') + '先看看说明</button>' +
             '</div>' +
             '<div class="source-label"><b>来源</b><span>@' + esc(invite.ownerName) + ' · ' + esc(Core.formatLocalDateTime(invite.plantedAt)) + '</span>' +
               '<span>树号 ' + esc(invite.sourceCode) + '</span></div>' +
@@ -759,7 +822,8 @@
     var drag = null;
     function updatePoster() {
       var canvas = Art.makeMessageCard({
-        field: rec.field, recipient: rec.targetOwner, stickers: current
+        field: rec.field, recipient: rec.targetOwner, stickers: current,
+        themeId: rec.themeId || Themes.currentId()
       });
       posters.set(posterKey, { canvas: canvas, filename: 'shuxia-letter-' + rec.id + '.png' });
     }
@@ -1086,7 +1150,8 @@
     var previewCanvas = Art.makeMessageCard({
       field: rec.field,
       recipient: rec.targetOwner,
-      stickers: []
+      stickers: [],
+      themeId: rec.themeId || Themes.currentId()
     });
     var posterKey = 'result-' + rec.id;
     var imgUrl = previewCanvas.toDataURL('image/png');
@@ -1173,7 +1238,8 @@
       var url = inviteUrl(token);
       var canvas = Art.makeInvitePoster({
         url: url, ownerName: tree.ownerName, treeName: tree.treeName,
-        sourceLabel: '来源 @' + tree.ownerName + ' · 树号 ' + tree.sourceCode
+        sourceLabel: '来源 @' + tree.ownerName + ' · 树号 ' + tree.sourceCode,
+        themeId: tree.themeId || Themes.DEFAULT_ID
       });
       var key = 'invite-' + tree.id;
       posters.set(key, { canvas: canvas, filename: 'shuxia-invite-' + tree.id + '.png' });
@@ -1202,7 +1268,7 @@
   function openPromoModal() {
     try {
       var url = siteUrl();
-      var canvas = Art.makePromoPoster({ url: url });
+      var canvas = Art.makePromoPoster({ url: url, themeId: Themes.DEFAULT_ID });
       var key = 'promo';
       posters.set(key, { canvas: canvas, filename: 'shuxia-promo.png' });
       var imgUrl = canvas.toDataURL('image/png');

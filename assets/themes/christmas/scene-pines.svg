@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 640" preserveAspectRatio="xMidYMax meet">
+  <defs>
+    <linearGradient id="pineGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b4834"/>
+      <stop offset=".55" stop-color="#0d2b1e"/>
+      <stop offset="1" stop-color="#05140d"/>
+    </linearGradient>
+    <linearGradient id="snowGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#edf5f0" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#9db8aa" stop-opacity=".04"/>
+    </linearGradient>
+    <g id="pine">
+      <path d="M210 20 L276 178 L242 176 L320 338 L280 332 L372 500 L266 478 L286 640 L134 640 L154 478 L48 500 L140 332 L100 338 L178 176 L144 178 Z" fill="url(#pineGrad)"/>
+      <path d="M210 20 L242 176 L320 338 L280 332 L372 500 L266 478 L286 640 L210 640 Z" fill="#04110b" opacity=".28"/>
+      <path d="M210 20 L182 98 Q210 82 238 98 Z" fill="url(#snowGrad)"/>
+      <path d="M148 336 Q206 320 264 332 Q300 322 316 336 Q260 348 232 362 Q190 344 148 336Z" fill="url(#snowGrad)" opacity=".72"/>
+      <path d="M128 502 Q198 476 268 490 Q310 480 342 500 Q270 514 236 528 Q180 512 128 502Z" fill="url(#snowGrad)" opacity=".5"/>
+      <path d="M112 424 Q160 408 204 416" fill="none" stroke="#dce9e0" stroke-opacity=".18" stroke-width="3"/>
+    </g>
+  </defs>
+  <use href="#pine" transform="translate(-60 243) scale(.62)" opacity=".7"/>
+  <use href="#pine" transform="translate(220 243) scale(.62)" opacity=".62"/>
+  <use href="#pine" transform="translate(0 0)" opacity=".96"/>
+  <circle cx="160" cy="88" r="2.2" fill="#f0dfb8" opacity=".5"/>
+  <circle cx="322" cy="276" r="1.8" fill="#f0dfb8" opacity=".35"/>
+</svg>

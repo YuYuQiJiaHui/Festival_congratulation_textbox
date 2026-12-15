@@ -10,6 +10,58 @@
   var W = 1080, H = 1440;
   var GOLD = '#e7c88f';
   var INK = '#08110d';
+  var DEFAULT_PALETTE = {
+    ink: INK,
+    gold: GOLD,
+    text: '#f1e8d5',
+    muted: 'rgba(239,230,212,0.70)',
+    sceneTop: '#0d2018',
+    sceneMid: '#09150f',
+    sceneBottom: '#050c08',
+    sceneGlowWarm: 'rgba(231,200,143,0.13)',
+    sceneGlowCool: 'rgba(130,190,150,0.05)',
+    frame: 'rgba(231,200,143,0.28)',
+    frameSoft: 'rgba(231,200,143,0.10)',
+    ground: 'rgba(165,210,185,0.09)',
+    starCore: '#efe6d4',
+    tree: '#8fbf9f',
+    paper: '#f6efe0',
+    paperLight: '#fcf7ec',
+    paperMid: '#f4ebd8',
+    paperShade: '#eadcc3',
+    paperInk: '#2e2117',
+    paperInkSoft: '#33241a',
+    paperMuted: '#6f5438',
+    paperFaint: '#9b7a56',
+    accent: '#9a6b38',
+    accentSoft: 'rgba(142,100,48,0.42)',
+    accentLine: 'rgba(142,100,48,0.30)',
+    accentFaint: 'rgba(142,100,48,0.18)',
+    grainLight: '#ffffff',
+    grainDark: '#6d4b2a',
+    wash: 'rgba(255,252,240,0.35)',
+    seal: '#a43b3b',
+    qrBg: '#f7f4ea',
+    qrInner: '#fffdf7',
+    headerMuted: 'rgba(239,230,212,0.58)',
+    footerMuted: 'rgba(239,230,212,0.38)',
+    caption: 'rgba(239,230,212,0.58)'
+  };
+  function resolvePalette(data) {
+    var art = {};
+    try {
+      var themes = root.ShuxiaThemes;
+      if (themes) {
+        var theme = themes.get(data && data.themeId);
+        if (theme && theme.art) art = theme.art;
+      }
+    } catch (e) { art = {}; }
+    var pal = {};
+    Object.keys(DEFAULT_PALETTE).forEach(function (key) {
+      pal[key] = (art[key] == null || art[key] === '') ? DEFAULT_PALETTE[key] : art[key];
+    });
+    return pal;
+  }
 
   function canvas() {
     var c = document.createElement('canvas');
@@ -51,16 +103,17 @@
     ctx.font = (weight || '400') + ' ' + size + 'px ' + family;
     return size;
   }
-  function drawScene(ctx, seedText) {
+  function drawScene(ctx, seedText, pal) {
+    pal = pal || DEFAULT_PALETTE;
     var g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#0d2018');
-    g.addColorStop(0.55, '#09150f');
-    g.addColorStop(1, '#050c08');
+    g.addColorStop(0, pal.sceneTop);
+    g.addColorStop(0.55, pal.sceneMid);
+    g.addColorStop(1, pal.sceneBottom);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     var rg = ctx.createRadialGradient(830, 180, 10, 830, 180, 560);
-    rg.addColorStop(0, 'rgba(231,200,143,0.13)');
-    rg.addColorStop(0.5, 'rgba(130,190,150,0.05)');
+    rg.addColorStop(0, pal.sceneGlowWarm);
+    rg.addColorStop(0.5, pal.sceneGlowCool);
     rg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, W, H);
@@ -69,55 +122,58 @@
     for (var i = 0; i < 110; i++) {
       var x = rnd() * W, y = rnd() * H * 0.9, r = rnd() * 1.8 + 0.4;
       ctx.globalAlpha = 0.16 + rnd() * 0.5;
-      ctx.fillStyle = rnd() > 0.25 ? '#efe6d4' : GOLD;
+      ctx.fillStyle = rnd() > 0.25 ? pal.starCore : pal.gold;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
     // snowy ground haze
     var ground = ctx.createLinearGradient(0, H - 340, 0, H);
-    ground.addColorStop(0, 'rgba(165,210,185,0)');
-    ground.addColorStop(1, 'rgba(165,210,185,0.09)');
+    ground.addColorStop(0, 'rgba(0,0,0,0)');
+    ground.addColorStop(1, pal.ground);
     ctx.fillStyle = ground;
     ctx.fillRect(0, H - 340, W, 340);
     // thin frame
-    ctx.strokeStyle = 'rgba(231,200,143,0.28)';
+    ctx.strokeStyle = pal.frame;
     ctx.lineWidth = 2;
     roundRect(ctx, 36, 36, W - 72, H - 72, 26);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(231,200,143,0.10)';
+    ctx.strokeStyle = pal.frameSoft;
     ctx.lineWidth = 1;
     roundRect(ctx, 52, 52, W - 104, H - 104, 18);
     ctx.stroke();
   }
-  function drawHeader(ctx, rightText) {
+  function drawHeader(ctx, rightText, pal) {
+    pal = pal || DEFAULT_PALETTE;
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillStyle = GOLD;
+    ctx.fillStyle = pal.gold;
     ctx.font = '500 25px ' + SANS;
     ctx.fillText('树  下  /  S H U X I A', 84, 92);
     if (rightText) {
       ctx.textAlign = 'right';
-      ctx.fillStyle = 'rgba(239,230,212,0.58)';
+      ctx.fillStyle = pal.headerMuted;
       ctx.font = '400 22px ' + SANS;
       var t = rightText.length > 18 ? rightText.slice(0, 18) + '…' : rightText;
       ctx.fillText(t, W - 84, 92);
     }
     ctx.restore();
   }
-  function drawFooter(ctx, text) {
+  function drawFooter(ctx, text, pal) {
+    pal = pal || DEFAULT_PALETTE;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(239,230,212,0.38)';
+    ctx.fillStyle = pal.footerMuted;
     ctx.font = '400 18px ' + SANS;
     ctx.fillText(text, W / 2, H - 78);
     ctx.restore();
   }
-  function drawTreeSilhouette(ctx, cx, baseY, height, alpha) {
+  function drawTreeSilhouette(ctx, cx, baseY, height, alpha, pal) {
+    pal = pal || DEFAULT_PALETTE;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#8fbf9f';
+    ctx.fillStyle = pal.tree;
     var w = height * 0.52;
     function tier(topY, base, half) {
       ctx.beginPath();
@@ -135,10 +191,11 @@
     ctx.fillRect(cx - height * 0.035, baseY, height * 0.07, height * 0.10);
     ctx.restore();
   }
-  function drawQrPanel(ctx, text, x, y, size, opts) {
+  function drawQrPanel(ctx, text, x, y, size, opts, pal) {
+    pal = pal || DEFAULT_PALETTE;
     ctx.save();
     roundRect(ctx, x, y, size, size, 30);
-    ctx.fillStyle = '#f7f4ea';
+    ctx.fillStyle = pal.qrBg;
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
     ctx.shadowBlur = 34;
     ctx.shadowOffsetY = 14;
@@ -161,9 +218,9 @@
       qrCanvas.width = total * px;
       qrCanvas.height = total * px;
       var qctx = qrCanvas.getContext('2d');
-      qctx.fillStyle = '#fffdf7';
+      qctx.fillStyle = pal.qrInner;
       qctx.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
-      qctx.fillStyle = INK;
+      qctx.fillStyle = pal.ink;
       for (var rr = 0; rr < count; rr++) {
         for (var cc = 0; cc < count; cc++) {
           if (qr.isDark(rr, cc)) {
@@ -186,9 +243,9 @@
       drawn = total * moduleSize;
       ox = x + (size - drawn) / 2;
       oy = y + (size - drawn) / 2;
-      ctx.fillStyle = '#fffdf7';
+      ctx.fillStyle = pal.qrInner;
       ctx.fillRect(ox, oy, drawn, drawn);
-      ctx.fillStyle = INK;
+      ctx.fillStyle = pal.ink;
       for (var r = 0; r < count; r++) {
         for (var c = 0; c < count; c++) {
           if (qr.isDark(r, c)) {
@@ -200,7 +257,8 @@
     ctx.restore();
     return { moduleSize: moduleSize, count: count, total: total, quiet: quiet };
   }
-  function drawOrnamentSeal(ctx, cx, cy, r, color) {
+  function drawOrnamentSeal(ctx, cx, cy, r, color, pal) {
+    pal = pal || DEFAULT_PALETTE;
     ctx.save();
     var g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
     g.addColorStop(0, 'rgba(255,255,255,0.35)');
@@ -208,11 +266,11 @@
     g.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(231,200,143,0.65)';
+    ctx.strokeStyle = pal.gold;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     var star = r * 0.48;
-    ctx.fillStyle = 'rgba(255,248,228,0.85)';
+    ctx.fillStyle = pal.starCore;
     ctx.beginPath();
     for (var i = 0; i < 10; i++) {
       var ang = -Math.PI / 2 + i * Math.PI / 5;
@@ -541,6 +599,7 @@
   }
   function makeMessageCard(data) {
     data = data || {};
+    var pal = resolvePalette(data);
     // 2.5x device scale keeps the long-payload QR at 4-5 pixels per module.
     var S = 2.5;
     var c = document.createElement('canvas');
@@ -548,8 +607,8 @@
     c.height = Math.round(H * S);
     var ctx = c.getContext('2d');
     ctx.scale(S, S);
-    drawScene(ctx, data.field ? String(data.field).slice(0, 64) : 'message');
-    drawHeader(ctx, '');
+    drawScene(ctx, data.field ? String(data.field).slice(0, 64) : 'message', pal);
+    drawHeader(ctx, '', pal);
     var cx = 70, cy = 122, cw = 940, ch = 1210;
     var ix = cx + 64, right = cx + cw - 64, iw = right - ix;
     // --- paper card ---
@@ -558,13 +617,13 @@
     ctx.shadowBlur = 42;
     ctx.shadowOffsetY = 20;
     roundRect(ctx, cx, cy, cw, ch, 28);
-    ctx.fillStyle = '#f6efe0';
+    ctx.fillStyle = pal.paper;
     ctx.fill();
     ctx.restore();
     var paper = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-    paper.addColorStop(0, '#fcf7ec');
-    paper.addColorStop(0.5, '#f4ebd8');
-    paper.addColorStop(1, '#eadcc3');
+    paper.addColorStop(0, pal.paperLight);
+    paper.addColorStop(0.5, pal.paperMid);
+    paper.addColorStop(1, pal.paperShade);
     roundRect(ctx, cx, cy, cw, ch, 28);
     ctx.fillStyle = paper;
     ctx.fill();
@@ -575,24 +634,24 @@
     for (var g = 0; g < 320; g++) {
       var gx = cx + rnd() * cw, gy = cy + rnd() * ch;
       ctx.globalAlpha = 0.035 + rnd() * 0.05;
-      ctx.fillStyle = rnd() > 0.45 ? '#6d4b2a' : '#ffffff';
+      ctx.fillStyle = rnd() > 0.45 ? pal.grainDark : pal.grainLight;
       ctx.beginPath(); ctx.arc(gx, gy, 0.6 + rnd() * 1.2, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
     var wash = ctx.createRadialGradient(cx + cw * 0.25, cy + ch * 0.16, 10, cx + cw * 0.25, cy + ch * 0.16, cw * 0.8);
-    wash.addColorStop(0, 'rgba(255,252,240,0.35)');
-    wash.addColorStop(1, 'rgba(255,252,240,0)');
+    wash.addColorStop(0, pal.wash);
+    wash.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = wash;
     ctx.fillRect(cx, cy, cw, ch);
     // A quiet forest watermark under the stickers.
-    drawTreeSilhouette(ctx, cx + cw * 0.80, cy + 670, 360, 0.045);
+    drawTreeSilhouette(ctx, cx + cw * 0.80, cy + 670, 360, 0.045, pal);
     ctx.restore();
     ctx.save();
-    ctx.strokeStyle = 'rgba(142,100,48,0.42)';
+    ctx.strokeStyle = pal.accentSoft;
     ctx.lineWidth = 1.5;
     roundRect(ctx, cx + 14, cy + 14, cw - 28, ch - 28, 20);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(142,100,48,0.18)';
+    ctx.strokeStyle = pal.accentFaint;
     ctx.lineWidth = 1;
     roundRect(ctx, cx + 22, cy + 22, cw - 44, ch - 44, 16);
     ctx.stroke();
@@ -601,19 +660,19 @@
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#9a6b38';
+    ctx.fillStyle = pal.accent;
     ctx.font = '600 28px ' + SANS;
     ctx.fillText('To', ix, cy + 92);
-    ctx.fillStyle = '#2e2117';
+    ctx.fillStyle = pal.paperInk;
     var recipient = '@' + (data.recipient || data.ownerName || '树主');
     fitText(ctx, recipient, iw - 120, 46, SERIF, '700');
     ctx.fillText(recipient, ix + 58, cy + 92);
     ctx.restore();
-    drawOrnamentSeal(ctx, right - 30, cy + 92, 34, data.sealColor || '#a43b3b');
+    drawOrnamentSeal(ctx, right - 30, cy + 92, 34, data.sealColor || pal.seal, pal);
     // --- rules ---
     function rule(y) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(142,100,48,0.30)';
+      ctx.strokeStyle = pal.accentLine;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(ix, y);
@@ -632,22 +691,22 @@
     // --- QR seal / footer ---
     var qrSize = 400;
     var qy = cy + 776;
-    drawQrPanel(ctx, data.field, ix, qy, qrSize, { scale: S });
+    drawQrPanel(ctx, data.field, ix, qy, qrSize, { scale: S }, pal);
     var fx = ix + qrSize + 38;
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#9a6b38';
+    ctx.fillStyle = pal.accent;
     ctx.font = '600 19px ' + SANS;
     ctx.fillText('封 缄 联  ·  SCAN TO UNSEAL', fx, qy + 36);
-    ctx.fillStyle = '#33241a';
+    ctx.fillStyle = pal.paperInkSoft;
     ctx.font = '500 30px ' + SERIF;
     ctx.fillText('把这张贺卡发给树主', fx, qy + 92);
-    ctx.fillStyle = '#6f5438';
+    ctx.fillStyle = pal.paperMuted;
     ctx.font = '400 21px ' + SANS;
     ctx.fillText('树主在《树下》上传这张图片，', fx, qy + 146);
     ctx.fillText('信就会飞到树上。', fx, qy + 180);
-    ctx.fillStyle = '#9b7a56';
+    ctx.fillStyle = pal.paperFaint;
     ctx.font = '400 17px ' + SANS;
     ctx.fillText('扫不了图？让发信人复制', fx, qy + 262);
     ctx.fillText('「密文字段」发给你。', fx, qy + 290);
@@ -656,7 +715,7 @@
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(239,230,212,0.58)';
+    ctx.fillStyle = pal.caption;
     ctx.font = '400 24px ' + SANS;
     ctx.fillText('把这张贺卡发给树主 · 树主在《树下》里上传图片就能拆开', W / 2, 1368);
     ctx.restore();
@@ -664,71 +723,75 @@
   }
 
   function makeInvitePoster(data) {
+    data = data || {};
+    var pal = resolvePalette(data);
     var c = canvas(), ctx = c.getContext('2d');
-    drawScene(ctx, data.url || 'invite');
-    drawHeader(ctx, '一封只属于你的信');
+    drawScene(ctx, data.url || 'invite', pal);
+    drawHeader(ctx, '一封只属于你的信', pal);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f1e8d5';
+    ctx.fillStyle = pal.text;
     var title = '给 @' + data.ownerName + ' 的树';
     fitText(ctx, title, 900, 60, SERIF, '700');
     ctx.fillText(title, W / 2, 172);
-    ctx.fillStyle = 'rgba(239,230,212,0.70)';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 28px ' + SANS;
     var sub = data.treeName ? ('「' + data.treeName + '」 · 挂一份祝福') : '挂一份祝福';
     fitText(ctx, sub, 860, 28, SANS, '400');
     ctx.fillText(sub, W / 2, 234);
     ctx.restore();
-    drawTreeSilhouette(ctx, 910, 720, 560, 0.10);
-    drawQrPanel(ctx, data.url, 140, 300, 800);
+    drawTreeSilhouette(ctx, 910, 720, 560, 0.10, pal);
+    drawQrPanel(ctx, data.url, 140, 300, 800, null, pal);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f1e8d5';
+    ctx.fillStyle = pal.text;
     ctx.font = '500 34px ' + SERIF;
     ctx.fillText('扫一扫，写一封只属于你的信', W / 2, 1176);
-    ctx.fillStyle = 'rgba(239,230,212,0.66)';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 23px ' + SANS;
     ctx.fillText('不用注册，不用下载；写下的字不会上传到任何服务器。', W / 2, 1224);
-    ctx.fillStyle = 'rgba(231,200,143,0.72)';
+    ctx.fillStyle = pal.gold;
     ctx.font = '400 21px ' + SANS;
     ctx.fillText(data.sourceLabel || '', W / 2, 1284);
     ctx.restore();
-    drawFooter(ctx, '密文只有树主能拆开 · 树下');
+    drawFooter(ctx, '密文只有树主能拆开 · 树下', pal);
     return c;
   }
 
   function makePromoPoster(data) {
+    data = data || {};
+    var pal = resolvePalette(data);
     var c = canvas(), ctx = c.getContext('2d');
-    drawScene(ctx, data.url || 'promo');
-    drawHeader(ctx, '一棵只属于你的树');
+    drawScene(ctx, data.url || 'promo', pal);
+    drawHeader(ctx, '一棵只属于你的树', pal);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f1e8d5';
+    ctx.fillStyle = pal.text;
     ctx.font = '700 92px ' + SERIF;
     ctx.fillText('树 下', W / 2, 180);
-    ctx.fillStyle = 'rgba(231,200,143,0.9)';
+    ctx.fillStyle = pal.gold;
     ctx.font = '400 28px ' + SANS;
     ctx.fillText('S H U X I A  ·  把祝福挂上树', W / 2, 252);
-    ctx.fillStyle = 'rgba(239,230,212,0.72)';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 25px ' + SANS;
     ctx.fillText('朋友写下祝福，封进一张贺卡；你把它挂到自己的树上。', W / 2, 304);
     ctx.restore();
-    drawTreeSilhouette(ctx, 880, 760, 600, 0.10);
-    drawQrPanel(ctx, data.url, 140, 350, 800);
+    drawTreeSilhouette(ctx, 880, 760, 600, 0.10, pal);
+    drawQrPanel(ctx, data.url, 140, 350, 800, null, pal);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f1e8d5';
+    ctx.fillStyle = pal.text;
     ctx.font = '500 34px ' + SERIF;
     ctx.fillText('扫码，种下你的第一棵树', W / 2, 1222);
-    ctx.fillStyle = 'rgba(239,230,212,0.60)';
+    ctx.fillStyle = pal.muted;
     ctx.font = '400 23px ' + SANS;
     ctx.fillText('无账号 · 无服务器 · 没有公开广场', W / 2, 1272);
     ctx.restore();
-    drawFooter(ctx, '所有数据只存在你的浏览器里 · 请先备份你的树');
+    drawFooter(ctx, '所有数据只存在你的浏览器里 · 请先备份你的树', pal);
     return c;
   }
 

@@ -144,6 +144,69 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .hero-note { margin: 16px 0 0; color: var(--muted); font-size: 12px; line-height: 1.85; max-width: 520px; }
 .hero-art { position: relative; z-index: 1; display: flex; justify-content: center; }
+
+/* Theme scene: local SVG layers + hero decorations */
+.scene-bg {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background: linear-gradient(180deg, var(--scene-top, #10261b) 0%, var(--scene-mid, #08150f) 52%, var(--scene-bottom, #020705) 100%);
+}
+.scene-bg .scene-sky {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 72% 42% at 72% 12%, var(--scene-glow, rgba(231, 200, 143, 0.16)), transparent 68%),
+    linear-gradient(180deg, rgba(12, 31, 22, 0.15), transparent 42%, rgba(2, 7, 5, 0.45));
+}
+.scene-bg .scene-asset { position: absolute; display: block; max-width: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.scene-moon {
+  right: 8%; top: 8%; width: clamp(70px, 9vw, 150px); aspect-ratio: 1; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle at 40% 36%, #fbf2df 0%, #f0d9a8 42%, rgba(231, 200, 143, 0.22) 60%, transparent 72%);
+  filter: drop-shadow(0 0 30px rgba(231, 200, 143, 0.22)); opacity: 0.78;
+}
+.scene-hills { left: 0; bottom: 0; width: 100%; height: auto; z-index: 1; opacity: 0.9; }
+.scene-pines { bottom: 4%; height: auto; z-index: 2; opacity: 0.86; filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.28)); }
+.scene-pines-left { left: 0; width: clamp(130px, 17vw, 280px); }
+.scene-pines-right { right: 0; width: clamp(160px, 21vw, 340px); transform: scaleX(-1); transform-origin: center bottom; bottom: 7%; opacity: 0.8; }
+.scene-cabin { right: 10%; bottom: 10%; width: clamp(190px, 25vw, 410px); height: auto; z-index: 3; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.34)); }
+.scene-snowfield { left: 0; bottom: 0; width: 100%; height: auto; z-index: 4; opacity: 0.95; }
+.scene-gifts { bottom: 4%; height: auto; z-index: 5; opacity: 0.62; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.24)); }
+.scene-gifts-left { left: 5%; width: clamp(96px, 11vw, 176px); }
+.scene-gifts-right { right: 27%; bottom: 5%; width: clamp(82px, 9.5vw, 152px); }
+.scene-vignette {
+  position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  background:
+    radial-gradient(ellipse 86% 66% at 50% 42%, transparent 32%, rgba(2, 7, 5, 0.52) 100%),
+    linear-gradient(180deg, rgba(3, 9, 6, 0.08), transparent 38%, rgba(2, 7, 5, 0.42));
+}
+
+.hero-scene {
+  background: transparent; border-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.hero-scene::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(3, 9, 6, 0.12), rgba(3, 9, 6, 0.32));
+}
+.hero-deco { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.hero-deco-asset { position: absolute; display: block; height: auto; max-width: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.hero-garland { top: -30px; left: 50%; width: min(68%, 680px); transform: translateX(-50%); opacity: 0.84; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.25)); }
+.hero-wreath { left: -48px; top: -46px; width: clamp(104px, 13vw, 186px); transform: rotate(-8deg); opacity: 0.9; }
+.hero-gifts { right: -6px; bottom: -10px; width: clamp(140px, 20vw, 260px); opacity: 0.94; }
+.hero-scene h1, .hero-scene .lead, .section-head h2, .section-head span { text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5); }
+
+.btn-icon { width: 17px; height: 17px; flex: 0 0 17px; display: block; }
+.btn-scene {
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.btn-primary.btn-scene {
+  color: #1d170e; border-color: rgba(255, 255, 255, 0.26);
+  background: linear-gradient(135deg, var(--gold-hot, #f7e2b8), var(--gold, #e7c88f) 56%, #c69f67);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.btn-ghost.btn-scene {
+  color: var(--text); background: rgba(5, 14, 10, 0.28); border-color: var(--line-strong);
+}
+.btn-ghost.btn-scene:hover { background: rgba(231, 200, 143, 0.13); border-color: var(--gold); }
 .tree-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .tree-card {
   display: block; padding: 20px; color: inherit; text-decoration: none; position: relative; overflow: hidden;
@@ -410,6 +473,13 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.75; font-size: 15
   .hero { grid-template-columns: minmax(0, 1fr); padding: 30px 26px; }
   .hero-art { order: 2; }
   .hero-copy { order: 1; }
+  .hero-garland { top: -22px; width: min(82%, 560px); }
+  .hero-wreath { width: clamp(88px, 14vw, 140px); left: -28px; top: -34px; }
+  .hero-gifts { width: clamp(140px, 26vw, 230px); }
+  .scene-cabin { right: 5%; width: clamp(170px, 28vw, 310px); }
+  .scene-pines-left { width: clamp(110px, 20vw, 220px); }
+  .scene-pines-right { width: clamp(130px, 24vw, 260px); }
+  .scene-gifts-right { display: none; }
   .tree-layout, .invite-stage, .compose-layout, .card-result, .share-grid { grid-template-columns: minmax(0, 1fr); }
   .tree-layout .tree-panel { order: 1; }
   .tree-side { order: 2; }
@@ -421,6 +491,19 @@ textarea { resize: vertical; min-height: 120px; line-height: 1.75; font-size: 15
   .modal-panel { padding: 22px; }
 }
 @media (max-width: 600px) {
+  .scene-moon { right: 6%; top: 6%; width: 58px; }
+  .scene-hills { opacity: 0.85; }
+  .scene-pines-left { width: 100px; bottom: 6%; }
+  .scene-pines-right { width: 118px; bottom: 9%; }
+  .scene-cabin { right: 3%; bottom: 12%; width: 150px; }
+  .scene-snowfield { opacity: 0.9; }
+  .scene-gifts-left { left: 3%; bottom: 5%; width: 88px; }
+  .scene-gifts-right { display: none; }
+  .hero-garland { width: 88%; top: -18px; }
+  .hero-wreath { width: 86px; top: -28px; left: -16px; }
+  .hero-gifts { width: 168px; right: -14px; bottom: -10px; }
+  .hero-scene h1, .hero-scene .lead { text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
+  .btn-scene { min-height: 42px; }
   .header-inner { padding: 11px 14px; gap: 8px; flex-wrap: wrap; }
   .brand-mark { width: 28px; height: 28px; }
   .brand-cn { font-size: 20px; }
