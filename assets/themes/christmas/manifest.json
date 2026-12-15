@@ -1,0 +1,17 @@
+{
+  "id": "christmas",
+  "name": "圣诞夜",
+  "version": 1,
+  "status": "foundation",
+  "notes": "P0 主题基础目录。背景分层、树体与挂点、装饰物在 P1 中实现。emoji 素材未经审核，暂不放入页面。",
+  "layers": [],
+  "tree": null,
+  "decor": {
+    "emoji": [],
+    "images": []
+  },
+  "emoji": {
+    "review": "pending",
+    "items": []
+  }
+}

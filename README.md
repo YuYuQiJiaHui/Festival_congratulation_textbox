@@ -18,6 +18,7 @@
 - **备份**：导出/恢复包含树、私钥、收到的信、本地存稿和寄出的信的加密 JSON 备份，口令至少 8 位。
 - **宣传**：生成只编码本站地址的海报/二维码，地址随当前部署位置计算，不写死域名。
 - **阅读**：树主本机读取；支持删除单封信件或整棵树（仅删本地记录）。
+- **主题基础（P0）**：`js/themes.js` 是本地主题注册表；主题包含 tokens、背景分层、树体挂点、挂饰集合、装饰物、雪参数与文案字段。当前只开放 `christmas` 一套；树、邀请 token、寄件记录与备份都带 `themeId`，旧数据自动回退到 `christmas`。主题素材目录为 `assets/themes/christmas/`，emoji 素材审核通过前不启用。
 
 ## 重要边界
 
@@ -110,8 +111,10 @@ index.html                 页面骨架、CSP、共享 SVG 挂饰定义
 styles.css                 暗色“午夜雪林”样式与响应式布局
 js/core.js                 纯逻辑：校验、密钥、加密信封、邀请、备份、时间
 js/store.js                IndexedDB（树 / 收到的信 / 寄件箱 / 本地存稿）
+js/themes.js               本地主题注册表、tokens 与圣诞夜主题配置
+assets/themes/christmas/   主题资源目录与占位清单（P0）
 js/art.js                  Canvas 贺卡/海报生成、二维码编码与图片识别
-js/app.js                  hash 路由、视图、模态框、导入导出流程
+js/app.js                  hash 路由、视图、模态框、导入导出流程、主题应用
 vendor/qrcode.js           qrcode-generator 1.4.4（MIT）
 vendor/jsQR.js             jsQR 1.4.0（Apache-2.0）
 vendor/*.LICENSE.txt       第三方许可文本

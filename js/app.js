@@ -14,8 +14,9 @@
   var Core = window.ShuxiaCore;
   var Store = window.ShuxiaStore;
   var Art = window.ShuxiaArt;
+  var Themes = window.ShuxiaThemes;
 
-  if (!Core || !Store || !Art) {
+  if (!Core || !Store || !Art || !Themes) {
     if (appEl) appEl.innerHTML = '<section class="view-error glass"><h1>脚本没有完整加载</h1><p>请刷新页面；如果仍然失败，请确认所有 js 与 vendor 文件都已随站点一起部署。</p></section>';
     return;
   }
@@ -199,17 +200,14 @@
   // ---------------------------------------------------------------------------
   // Artwork: tree + ornaments
   // ---------------------------------------------------------------------------
-  var ORN_SLOTS = [
-    [200, 122], [176, 160], [224, 164],
-    [156, 202], [242, 206], [200, 236],
-    [126, 272], [272, 276], [166, 296], [236, 300],
-    [98, 342], [302, 344], [146, 366], [254, 370], [200, 386],
-    [66, 412], [132, 420], [200, 406], [268, 420], [334, 412],
-    [100, 446], [166, 450], [234, 450], [300, 446]
-  ];
-  // Spread the first few letters across the tree instead of clustering at the top.
-  var ITEM_ORDER = [0, 12, 13, 8, 9, 20, 23, 16, 18, 6, 7, 21, 22, 3, 4, 14, 15, 19, 10, 11, 1, 2, 5, 17];
-  function ornSvg(id, cls) {
+  function themeOrnaments(theme) {
+    theme = theme || Themes.current();
+    var allowed = (theme.ornaments || []).filter(Core.isOrnament);
+    return allowed.length ? allowed : Core.ORNAMENT_IDS.slice();
+  }
+  function ornSvg(id, cls, theme) {
+    var allowed = themeOrnaments(theme);
+    if (allowed.indexOf(id) === -1) id = allowed[0] || 'ball';
     if (!Core.isOrnament(id)) id = 'ball';
     return '<svg' + (cls ? ' class="' + esc(cls) + '"' : '') + ' viewBox="0 0 40 40" aria-hidden="true"><use href="#orn-' + id + '"></use></svg>';
   }
@@ -244,26 +242,30 @@
       '<g class="tree-snow" fill="none" stroke="#eef5ea" stroke-opacity="0.22" stroke-width="2" stroke-linecap="round">' + snow + '</g>' +
       lights + '</g>';
   }
-  function treeSvgHtml() {
-    var tiers = [
-      { top: 300, base: 468, hw: 168, grad: 'url(#treeTierGrad)', lights: [[92, 378, 2, ''], [308, 388, 2.2, '#f4eee0'], [144, 408, 2.1, ''], [256, 414, 2.3, ''], [200, 436, 2, '#f4eee0'], [120, 452, 2.1, ''], [280, 456, 2.2, '']] },
-      { top: 236, base: 402, hw: 140, grad: 'url(#treeTierGrad2)', lights: [[124, 300, 2, ''], [276, 312, 2.2, '#f4eee0'], [160, 332, 2.1, ''], [240, 352, 2.2, ''], [200, 370, 2, '#f4eee0']] },
-      { top: 172, base: 326, hw: 110, grad: 'url(#treeTierGrad)', lights: [[148, 236, 2.1, ''], [252, 244, 2.2, ''], [176, 282, 2, '#f4eee0'], [224, 290, 2.1, ''], [200, 310, 2.2, '']] },
-      { top: 120, base: 258, hw: 80, grad: 'url(#treeTierGrad2)', lights: [[168, 170, 2.1, ''], [232, 186, 2.2, '#f4eee0'], [200, 222, 2, '']] },
-      { top: 76, base: 192, hw: 52, grad: 'url(#treeTierGrad)', lights: [[200, 104, 2, '#f4eee0'], [184, 136, 2.1, ''], [216, 148, 2.2, '']] }
-    ];
+  function treeSvgHtml(theme) {
+    theme = theme || Themes.current();
+    var tree = theme.tree || {};
+    var fallback = Themes.get(Themes.DEFAULT_ID).tree;
+    var tiers = (Array.isArray(tree.tiers) && tree.tiers.length) ? tree.tiers : fallback.tiers;
+    var starId = Core.isOrnament(tree.starId) ? tree.starId : 'star';
+    var ariaLabel = tree.ariaLabel || '一棵挂着灯和祝福的圣诞树';
     var tiersHtml = tiers.map(treeTierHtml).join('');
-    return '<svg class="tree-svg" viewBox="0 0 400 520" role="img" aria-label="一棵挂着灯和祝福的圣诞树">' +
+    return '<svg class="tree-svg" viewBox="0 0 400 520" role="img" aria-label="' + esc(ariaLabel) + '">' +
       '<ellipse cx="200" cy="486" rx="156" ry="17" fill="rgba(0,0,0,0.4)"/>' +
       '<ellipse cx="200" cy="490" rx="176" ry="18" fill="rgba(190,220,200,0.06)"/>' +
       '<circle cx="200" cy="246" r="184" fill="url(#treeHalo)"/>' +
       '<path d="M187 420 C190 444 184 470 176 482 Q200 492 224 482 C216 470 210 444 213 420Z" fill="url(#trunkGrad)"/>' +
       '<path d="M192 450 Q198 462 194 478 M208 450 Q202 462 206 478" fill="none" stroke="#3d2b1c" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round"/>' +
       tiersHtml +
-      '<g class="tree-star"><circle cx="200" cy="44" r="31" fill="url(#starGlow)"/><use href="#orn-star" x="170" y="14" width="60" height="60"></use></g>' +
+      '<g class="tree-star"><circle cx="200" cy="44" r="31" fill="url(#starGlow)"/><use href="#orn-' + starId + '" x="170" y="14" width="60" height="60"></use></g>' +
       '</svg>';
   }
-  function buildTreeStage(items) {
+  function buildTreeStage(items, theme) {
+    theme = theme || Themes.current();
+    var tree = theme.tree || {};
+    var fallback = Themes.get(Themes.DEFAULT_ID).tree;
+    var slots = (Array.isArray(tree.slots) && tree.slots.length) ? tree.slots : fallback.slots;
+    var itemOrder = (Array.isArray(tree.itemOrder) && tree.itemOrder.length) ? tree.itemOrder : fallback.itemOrder;
     var strings = [];
     var ornaments = '';
     function addString(x, y, size) {
@@ -277,19 +279,21 @@
     }
     var hasItems = Array.isArray(items) && items.length > 0;
     if (!hasItems) {
-      var decoIds = ['bell', 'envelope', 'snowflake', 'candy', 'moon', 'pinecone', 'ball', 'bell'];
-      var decoSlots = [1, 4, 6, 9, 11, 14, 16, 22];
-      for (var d = 0; d < decoIds.length; d++) {
-        var s = ORN_SLOTS[decoSlots[d]];
+      var decoIds = (Array.isArray(tree.decorIds) && tree.decorIds.length) ? tree.decorIds : fallback.decorIds;
+      var decoSlots = (Array.isArray(tree.decorSlots) && tree.decorSlots.length) ? tree.decorSlots : fallback.decorSlots;
+      for (var d = 0; d < Math.min(decoIds.length, decoSlots.length); d++) {
+        var s = slots[decoSlots[d]] || slots[0];
+        if (!s) break;
         var dSize = d % 2 ? 'small' : '';
         addString(s[0], s[1], dSize);
         ornaments += '<span class="ornament deco' + (dSize ? ' small' : '') + '" style="' + ornStyle(s[0], s[1]) + '">' +
-          ornSvg(decoIds[d]) + '</span>';
+          ornSvg(decoIds[d], '', theme) + '</span>';
       }
     } else {
+      var orderLen = itemOrder.length || slots.length || 1;
       items.forEach(function (item, index) {
-        var slot = ORN_SLOTS[ITEM_ORDER[index % ITEM_ORDER.length]];
-        var cycle = Math.floor(index / ITEM_ORDER.length);
+        var slot = slots[itemOrder[index % orderLen]] || slots[0] || [200, 386];
+        var cycle = Math.floor(index / orderLen);
         var x = slot[0] + (cycle > 0 ? ((cycle % 2 === 0 ? 1 : -1) * 8 * cycle) : 0);
         var y = slot[1] + (cycle > 0 ? Math.min(14, 5 * cycle) : 0);
         x = Math.max(38, Math.min(362, x));
@@ -300,11 +304,11 @@
         var label = item.sealed ? '一封还封着的信，来自 ' + name + '，点击查看' : name + ' 的信，点击拆开';
         ornaments += '<button type="button" class="ornament' + (item.sealed ? ' is-sealed' : '') + (size ? ' ' + size : '') + '" style="' + ornStyle(x, y) + '" ' +
           'data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" ' +
-          'aria-label="' + esc(label) + '">' + ornSvg(item.ornament) + '</button>';
+          'aria-label="' + esc(label) + '">' + ornSvg(item.ornament, '', theme) + '</button>';
       });
     }
     var stringHtml = strings.length ? '<svg class="tree-strings" viewBox="0 0 400 520" aria-hidden="true">' + strings.join('') + '</svg>' : '';
-    return '<div class="tree-stage">' + treeSvgHtml() + stringHtml + ornaments + '</div>';
+    return '<div class="tree-stage">' + treeSvgHtml(theme) + stringHtml + ornaments + '</div>';
   }
 
   // ---------------------------------------------------------------------------
@@ -506,6 +510,7 @@
   // Home
   // ---------------------------------------------------------------------------
   async function routeHome(seq) {
+    var theme = Themes.apply(Themes.DEFAULT_ID);
     var trees = await Store.getAllTrees();
     var counts = await Promise.all(trees.map(function (t) { return Store.getMessages(t.id).then(function (m) { return m.length; }); }));
     if (seq !== routeSeq) return;
@@ -538,7 +543,7 @@
             '<div class="hero-actions">' + primary + secondary + '<a class="btn btn-ghost" href="#/write">写一封</a></div>' +
             '<p class="hero-note">不用等邀请：随时可以先「写一封」，信会先存在这台设备里；拿到树主的邀请链接后再选它寄出。收到邀请也可以直接在邀请页写。</p>' +
           '</div>' +
-          '<div class="hero-art">' + buildTreeStage(null) + '</div>' +
+          '<div class="hero-art">' + buildTreeStage(null, theme) + '</div>' +
         '</section>' +
         treeSection +
         '<section class="section">' +
@@ -564,6 +569,8 @@
   async function routeTree(seq, id) {
     var tree = await Store.getTree(id);
     if (seq !== routeSeq) return;
+    var theme = Themes.apply(tree ? tree.themeId : Themes.DEFAULT_ID);
+    if (tree) tree.themeId = theme.id;
     if (!tree) {
       document.title = '找不到这棵树 · 树下';
       appEl.innerHTML = errorView('这棵树不在这台设备上', '可能它是在另一个浏览器或设备里种下的，或者本地的站点数据被清除过。若你有备份文件，可以从顶部的「备份」里恢复。');
@@ -614,7 +621,7 @@
           '</div>' +
         '</div>' +
         '<div class="tree-layout">' +
-          '<section class="tree-panel glass">' + buildTreeStage(stageItems) + '<p class="tree-caption">点击挂饰，读一封信</p></section>' +
+          '<section class="tree-panel glass">' + buildTreeStage(stageItems, theme) + '<p class="tree-caption">点击挂饰，读一封信</p></section>' +
           '<div class="tree-side">' +
             '<section class="panel glass">' +
               '<p class="eyebrow">你的树</p>' +
@@ -653,13 +660,14 @@
     try { invite = await Core.parseInviteToken(token); }
     catch (e) { if (seq !== routeSeq) return; appEl.innerHTML = errorView('邀请链接打不开', errMsg(e) + ' 请让树主重新发一次邀请链接或海报。'); return; }
     if (seq !== routeSeq) return;
+    var theme = Themes.apply(invite.themeId);
     document.title = '给 @' + invite.ownerName + ' 的树 · 树下';
     var html =
       '<div class="view">' +
         '<div class="view-top"><a class="back-link" href="#/">← 树下</a><div class="view-actions">' +
           '<button class="btn btn-text btn-small" type="button" data-action="open-help">怎么用</button></div></div>' +
         '<section class="invite-stage glass invite-view">' +
-          '<div class="invite-art">' + buildTreeStage(null) + '</div>' +
+          '<div class="invite-art">' + buildTreeStage(null, theme) + '</div>' +
           '<div class="invite-copy">' +
             '<p class="eyebrow">你收到一份邀请</p>' +
             '<h1>给 @' + esc(invite.ownerName) + ' 的树</h1>' +
@@ -706,7 +714,9 @@
   }
 
   function draftOrnamentChoices(selected) {
-    return Core.ORNAMENTS.map(function (o) {
+    var allowed = themeOrnaments();
+    if (allowed.indexOf(selected) === -1) selected = allowed[0] || 'ball';
+    return Core.ORNAMENTS.filter(function (o) { return allowed.indexOf(o.id) !== -1; }).map(function (o) {
       var checked = selected === o.id ? ' checked' : '';
       return '<label class="orn-choice"><input type="radio" name="ornament" value="' + esc(o.id) + '"' + checked + '>' +
         '<span class="orn-choice-body">' + ornSvg(o.id) + esc(o.label) + '</span></label>';
@@ -831,6 +841,7 @@
   }
 
   async function routeWrite(seq, draftId) {
+    var theme = Themes.apply(Themes.DEFAULT_ID);
     var existing = null;
     var drafts = await Store.getAllDrafts();
     if (draftId) {
@@ -880,7 +891,7 @@
       '<div class="view">' +
         '<div class="view-top"><a class="back-link" href="#/">← 树下</a><div class="view-actions"><a class="btn btn-text btn-small" href="#/write">写新一封</a></div></div>' +
         '<div class="compose-layout">' +
-          '<aside class="compose-art glass">' + buildTreeStage(null) +
+          '<aside class="compose-art glass">' + buildTreeStage(null, theme) +
             '<p>写好的信先留在本机，不加密、不上传；寄出时才用树主的公钥封口。</p></aside>' +
           '<section class="compose-form glass">' +
             '<p class="eyebrow">' + (existing ? '改一封存稿' : '写一封信') + '</p>' +
@@ -1038,7 +1049,8 @@
         var record = {
           id: result.messageId, field: result.field, inviteToken: token,
           treeId: invite.id, targetOwner: invite.ownerName, targetTreeName: invite.treeName,
-          sourceCode: invite.sourceCode, senderName: result.payload.n, text: result.payload.m,
+          sourceCode: invite.sourceCode, themeId: invite.themeId,
+          senderName: result.payload.n, text: result.payload.m,
           ornament: result.payload.o, sentAt: result.sentAt,
           stickers: Art.normalizeStickers(draft.stickers)
         };
@@ -1064,10 +1076,12 @@
     var rec = records.find(function (r) { return r.id === id; });
     if (seq !== routeSeq) return;
     if (!rec) {
+      Themes.apply(Themes.DEFAULT_ID);
       document.title = '找不到这封信 · 树下';
       appEl.innerHTML = errorView('找不到这封信', '它可能只存在于另一台设备的寄件箱里。让朋友重新写一封，或回到你的树。');
       return;
     }
+    Themes.apply(rec.themeId);
     document.title = '信已经封好 · 树下';
     var previewCanvas = Art.makeMessageCard({
       field: rec.field,
@@ -1120,6 +1134,7 @@
   // Outbox
   // ---------------------------------------------------------------------------
   async function routeOutbox(seq) {
+    Themes.apply(Themes.DEFAULT_ID);
     var records = await Store.getAllOutbox();
     if (seq !== routeSeq) return;
     document.title = '寄出的信 · 树下';
@@ -1252,6 +1267,7 @@
         var plantedAt = Date.now();
         var tree = {
           v: 1, id: treeId, ownerName: ownerName, treeName: treeName,
+          themeId: Themes.DEFAULT_ID,
           plantedAt: plantedAt, revealAt: revealAt, publicKey: keys.publicKey,
           privateKeyJwk: keys.privateKeyJwk,
           sourceCode: await Core.deriveSourceCode(ownerName, plantedAt, treeId)
@@ -1435,6 +1451,7 @@
         var trees = await Store.getAllTrees();
         var drafts = await Store.getAllDrafts();
         if (!trees.length && !drafts.length) throw new Error('本地还没有树或存稿可以备份。');
+        for (var ti = 0; ti < trees.length; ti++) trees[ti].themeId = Themes.normalizeId(trees[ti].themeId);
         var messages = [];
         for (var i = 0; i < trees.length; i++) {
           var ms = await Store.getMessages(trees[i].id);
@@ -1493,6 +1510,7 @@
           if (expectedId !== t.id) throw new Error('备份里的树编号校验失败。');
           await Core.importPrivateJwk(t.privateKeyJwk);
           t.treeName = Core.normalizeTreeName(typeof t.treeName === 'string' ? t.treeName : '');
+          t.themeId = Themes.normalizeId(t.themeId);
           if (!t.sourceCode) t.sourceCode = await Core.deriveSourceCode(t.ownerName, t.plantedAt, t.id);
           treeIds.add(t.id);
         }
@@ -1508,6 +1526,7 @@
         for (var k = 0; k < outboxList.length; k++) {
           var o = outboxList[k];
           if (!o || typeof o.id !== 'string' || typeof o.field !== 'string') throw new Error('备份里的寄件箱格式不对。');
+          o.themeId = Themes.normalizeId(o.themeId);
           o.stickers = Art.normalizeStickers(o.stickers);
         }
         var draftList = Array.isArray(payload.drafts) ? payload.drafts : [];
@@ -1731,6 +1750,7 @@
     var route;
     try { route = parseRoute(); }
     catch (e) { appEl.innerHTML = errorView('这页打不开', '地址格式不对。'); return; }
+    Themes.apply(Themes.DEFAULT_ID);
     appEl.innerHTML = loadingHtml();
     try {
       switch (route.name) {

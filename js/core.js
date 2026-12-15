@@ -20,6 +20,8 @@
   var MAX_NAME_BYTES = 80;
   var MAX_TREE_NAME_CHARS = 24;
   var DEFAULT_TREE_NAME = '未命名的树';
+  var DEFAULT_THEME_ID = 'christmas';
+  var THEME_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
   var PBKDF2_ITERATIONS = 250000;
   var ORNAMENTS = [
     { id: 'ball', label: '红莓球' },
@@ -128,6 +130,10 @@
     if (codePointCount(s) > MAX_TREE_NAME_CHARS) throw new Error('树的名字最多 ' + MAX_TREE_NAME_CHARS + ' 个字符。');
     return s;
   }
+  function normalizeThemeId(value) {
+    var id = String(value == null ? '' : value).trim().toLowerCase();
+    return THEME_ID_PATTERN.test(id) ? id : DEFAULT_THEME_ID;
+  }
   function validateMessageInput(input) {
     var senderName = normalizeName(input && input.senderName);
     var text = String((input && input.text) == null ? '' : input.text).replace(/\r\n?/g, '\n').trim();
@@ -218,7 +224,8 @@
       n: normalizeName(tree.ownerName),
       p: tree.plantedAt,
       r: tree.revealAt,
-      tn: tree.treeName || ''
+      tn: tree.treeName || '',
+      th: normalizeThemeId(tree.themeId)
     };
     return b64urlEncode(utf8(JSON.stringify(payload)));
   }
@@ -244,7 +251,8 @@
     var sourceCode = await deriveSourceCode(ownerName, obj.p, treeId);
     return {
       v: 1, id: treeId, publicKey: obj.pk, ownerName: ownerName, treeName: treeName,
-      plantedAt: obj.p, revealAt: obj.r, sourceCode: sourceCode
+      plantedAt: obj.p, revealAt: obj.r, sourceCode: sourceCode,
+      themeId: normalizeThemeId(typeof obj.th === 'string' ? obj.th : '')
     };
   }
 
@@ -411,6 +419,7 @@
     MAX_NAME_BYTES: MAX_NAME_BYTES,
     MAX_TREE_NAME_CHARS: MAX_TREE_NAME_CHARS,
     DEFAULT_TREE_NAME: DEFAULT_TREE_NAME,
+    DEFAULT_THEME_ID: DEFAULT_THEME_ID,
     ORNAMENTS: ORNAMENTS,
     ORNAMENT_IDS: ORNAMENT_IDS,
     utf8: utf8,
@@ -426,6 +435,7 @@
     utf8Length: utf8Length,
     normalizeName: normalizeName,
     normalizeTreeName: normalizeTreeName,
+    normalizeThemeId: normalizeThemeId,
     validateMessageInput: validateMessageInput,
     isOrnament: isOrnament,
     ornamentLabel: ornamentLabel,

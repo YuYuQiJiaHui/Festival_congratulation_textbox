@@ -181,6 +181,8 @@ async function run() {
   const ok = (name) => { checks.push(name); console.log('  ok  ' + name); };
   try {
     const owner = await newContext(browserCdp, 'owner');
+    // Theme foundation: default theme applies, unknown IDs fall back, invite carries themeId.
+
     contexts.push(owner);
     const guest = await newContext(browserCdp, 'guest', { width: 390, height: 844, mobile: true });
     contexts.push(guest);
@@ -214,7 +216,9 @@ async function run() {
     await owner.page.navigate(APP_URL);
     await owner.page.waitFor("document.querySelector('#app .view') && !document.querySelector('.view-loading')", 'home view');
     await owner.page.waitFor("document.querySelector('[data-action=\"open-create\"]')", 'create button');
-    ok('home loads with empty state');
+    const themeState = await owner.page.eval("(() => ({ id: document.documentElement.getAttribute('data-theme'), pageBg: getComputedStyle(document.documentElement).getPropertyValue('--page-bg').trim(), meta: (document.querySelector('meta[name=\"theme-color\"]') || {}).content || '', has: !!(window.ShuxiaThemes && window.ShuxiaThemes.has('christmas')), fallback: window.ShuxiaThemes ? window.ShuxiaThemes.get('not-a-theme').id : '' }))()");
+    if (themeState.id !== 'christmas' || themeState.pageBg.indexOf('gradient') === -1 || themeState.meta !== '#07110c' || !themeState.has || themeState.fallback !== 'christmas') throw new Error('theme foundation state wrong: ' + JSON.stringify(themeState));
+    ok('theme foundation applies + unknown theme falls back');
     await owner.page.screenshot('owner-home.png');
 
     // Create tree
@@ -235,15 +239,20 @@ async function run() {
     await owner.page.waitFor("document.querySelector('#share-url')", 'share modal');
     const inviteUrl = await owner.page.eval("document.querySelector('#share-url').value");
     if (!inviteUrl.startsWith(APP_URL) || !inviteUrl.includes('#/invite/')) throw new Error('bad invite url: ' + inviteUrl);
+    const inviteToken = inviteUrl.split('#/invite/')[1];
+    const inviteThemeId = await owner.page.eval("window.ShuxiaCore.parseInviteToken(" + JSON.stringify(inviteToken) + ").then(function (invite) { return invite.themeId; })");
+    if (inviteThemeId !== 'christmas') throw new Error('bad invite themeId: ' + inviteThemeId);
     const invitePosterOk = await owner.page.eval("(() => { const img = document.querySelector('.poster-frame img'); return !!img && img.src.startsWith('data:image/png;base64,') && img.src.length > 20000; })()");
     if (!invitePosterOk) throw new Error('invite poster missing');
-    ok('invite link + poster generated');
+    ok('invite link + poster generated (themeId: ' + inviteThemeId + ')');
     await owner.page.eval("document.querySelector('.modal-close').click(); true");
     await owner.page.waitFor("document.querySelector('#modal-root').hidden", 'invite modal closed');
 
     // Guest opens invite and writes letter
     await guest.page.navigate(inviteUrl);
     await guest.page.waitFor("document.querySelector('.invite-view')", 'invite page');
+    const guestTheme = await guest.page.eval("({ id: document.documentElement.getAttribute('data-theme'), active: window.ShuxiaThemes.currentId() })");
+    if (guestTheme.id !== 'christmas' || guestTheme.active !== 'christmas') throw new Error('guest theme not applied: ' + JSON.stringify(guestTheme));
     const inviteText = await guest.page.eval("document.querySelector('.invite-view').innerText");
     if (!inviteText.includes('@测试树主') || !inviteText.includes('第一棵测试树')) throw new Error('invite text mismatch');
     const inviteCta = await guest.page.eval("(() => { const a = document.querySelector('#invite-write'); return a ? a.textContent.trim() : ''; })()");

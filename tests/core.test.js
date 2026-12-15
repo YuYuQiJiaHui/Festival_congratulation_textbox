@@ -12,9 +12,13 @@ const core = require('../js/core.js');
   const revealAt = core.defaultRevealTime(plantedAt);
   const sourceCode = await core.deriveSourceCode('阿树', plantedAt, id);
   assert.match(sourceCode, /^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/);
+  assert.strictEqual(core.normalizeThemeId('CHRISTMAS'), 'christmas');
+  assert.strictEqual(core.normalizeThemeId('<script>'), 'christmas');
+  assert.strictEqual(core.normalizeThemeId(''), 'christmas');
   const tree = {
     id, publicKey: keys.publicKey, privateKeyJwk: keys.privateKeyJwk,
-    ownerName: '阿树', treeName: '深夜的树', plantedAt, revealAt, sourceCode
+    ownerName: '阿树', treeName: '深夜的树', plantedAt, revealAt, sourceCode,
+    themeId: 'winter_2'
   };
   const token = await core.buildInviteToken(tree);
   const invite = await core.parseInviteToken(token);
@@ -22,6 +26,10 @@ const core = require('../js/core.js');
   assert.strictEqual(invite.ownerName, '阿树');
   assert.strictEqual(invite.sourceCode, sourceCode);
   assert.strictEqual(invite.treeName, '深夜的树');
+  assert.strictEqual(invite.themeId, 'winter_2');
+  const legacyPayload = { v: 1, id, pk: keys.publicKey, n: '阿树', p: plantedAt, r: revealAt, tn: '深夜的树' };
+  const legacyInvite = await core.parseInviteToken(core.b64urlEncode(core.utf8(JSON.stringify(legacyPayload))));
+  assert.strictEqual(legacyInvite.themeId, 'christmas');
 
   const message = await core.encryptMessage({
     tree, senderName: '朋友', text: '圣诞快乐，\n愿你在雪里也有灯。', ornament: 'bell', now: 1797263100000
