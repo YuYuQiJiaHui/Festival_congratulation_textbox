@@ -411,11 +411,18 @@
     try { return JSON.parse(fromUtf8(new Uint8Array(plain))); } catch (e) { throw new Error('备份内容损坏。'); }
   }
 
-  function defaultRevealTime(now) {
+  function defaultRevealTime(now, rule) {
     var base = new Date(typeof now === 'number' ? now : Date.now());
     var y = base.getFullYear();
-    var d = new Date(y, 11, 25, 0, 0, 0, 0);
-    if (d.getTime() <= base.getTime()) d = new Date(y + 1, 11, 25, 0, 0, 0, 0);
+    var src = (rule && typeof rule === 'object') ? rule : {};
+    var month = Number(src.month), day = Number(src.day);
+    var hour = Number(src.hour), minute = Number(src.minute);
+    if (!Number.isInteger(month) || month < 1 || month > 12) month = 12;
+    if (!Number.isInteger(day) || day < 1 || day > 31) day = 25;
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) hour = 0;
+    if (!Number.isInteger(minute) || minute < 0 || minute > 59) minute = 0;
+    var d = new Date(y, month - 1, day, hour, minute, 0, 0);
+    if (d.getTime() <= base.getTime()) d = new Date(y + 1, month - 1, day, hour, minute, 0, 0);
     return d.getTime();
   }
 

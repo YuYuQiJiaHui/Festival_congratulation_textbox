@@ -532,7 +532,10 @@ async function run() {
     await ny.page.waitFor("document.querySelector('#create-form')", 'newyear create modal');
     const themeIds = await ny.page.eval("Array.from(document.querySelectorAll('#create-theme option')).map(function(o){return o.value;}).join(',')");
     if (themeIds.indexOf('newyear') === -1) throw new Error('newyear theme missing from create selector: ' + themeIds);
-    await ny.page.eval("document.querySelector('#create-theme').value = 'newyear'; true");
+    await ny.page.eval(setValueScript('#create-theme', 'newyear'));
+    const nyCreateState = await ny.page.eval("(() => { const t = window.ShuxiaThemes.get('newyear'); const expected = window.ShuxiaCore.toLocalInputValue(window.ShuxiaCore.defaultRevealTime(Date.now(), window.ShuxiaThemes.defaultRevealRule('newyear'))); return { style: document.querySelector('#create-style').value, styleOptions: Array.from(document.querySelectorAll('#create-style option')).map(function (o) { return o.value; }).join(','), reveal: document.querySelector('#create-reveal').value, expected: expected, defaultTheme: t.id }; })()");
+    if (nyCreateState.style !== 'lantern' || nyCreateState.styleOptions !== 'lantern' || nyCreateState.reveal !== nyCreateState.expected) throw new Error('newyear create state mismatch: ' + JSON.stringify(nyCreateState));
+    ok('theme default reveal time and style selector follow the chosen theme');
     await ny.page.eval(setValueScript('#create-owner', '灯河测试'));
     await ny.page.eval(setValueScript('#create-name', '千灯测试'));
     await ny.page.eval("document.querySelector('#create-form').requestSubmit(); true");
@@ -570,6 +573,20 @@ async function run() {
     if (nyResult.brand !== '灯河' || nyResult.field.indexOf('XT1.') !== 0 || nyResult.img.indexOf('data:image/png;base64,') !== 0) throw new Error('newyear result mismatch: ' + JSON.stringify({ brand: nyResult.brand, field: nyResult.field.slice(0, 8), hasImg: !!nyResult.img }));
     await nyGuest.page.screenshot('guest-result-newyear.png');
     ok('newyear invite/write flow keeps theme through card result');
+
+    // Switching an existing tree's theme keeps its key and reveal time.
+    const nyBefore = await ny.page.eval("window.ShuxiaStore.getAllTrees().then(function (list) { const t = list[0]; return { revealAt: t.revealAt, key: JSON.stringify(t.privateKeyJwk), themeId: t.themeId, styleId: t.styleId }; })");
+    await ny.page.eval("document.querySelector('[data-action=\"open-switch-theme\"]').click(); true");
+    await ny.page.waitFor("document.querySelector('#switch-theme-form')", 'switch theme modal');
+    await ny.page.eval(setValueScript('#switch-theme', 'christmas'));
+    const switchState = await ny.page.eval("({ style: document.querySelector('#switch-style').value, options: Array.from(document.querySelectorAll('#switch-style option')).map(function (o) { return o.value; }).join(',') })");
+    if (switchState.style !== 'tree' || switchState.options !== 'tree') throw new Error('switch style options mismatch: ' + JSON.stringify(switchState));
+    await ny.page.eval("document.querySelector('#switch-theme-form').requestSubmit(); true");
+    await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'christmas' && document.querySelector('.tree-svg') && document.querySelector('.brand-cn').innerText === '树下'", 'tree after theme switch', 15000);
+    const nyAfter = await ny.page.eval("window.ShuxiaStore.getAllTrees().then(function (list) { const t = list[0]; return { revealAt: t.revealAt, key: JSON.stringify(t.privateKeyJwk), themeId: t.themeId, styleId: t.styleId }; })");
+    if (nyAfter.themeId !== 'christmas' || nyAfter.styleId !== 'tree' || nyAfter.revealAt !== nyBefore.revealAt || nyAfter.key !== nyBefore.key) throw new Error('switch theme changed protected fields: ' + JSON.stringify({ before: nyBefore, after: nyAfter }));
+    await ny.page.screenshot('owner-tree-switched-theme.png');
+    ok('existing tree switches theme and style without touching key or reveal time');
 
     const allErrors = [...owner.page.errors, ...guest.page.errors, ...writer.page.errors, ...restore.page.errors, ...ny.page.errors, ...nyGuest.page.errors].filter((e) => !e.includes('favicon'));
     if (allErrors.length) throw new Error('Browser errors:\n' + allErrors.join('\n'));

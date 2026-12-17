@@ -13,6 +13,7 @@
   window.ShuxiaThemes.register({
     id: 'newyear',
     name: '灯火夜',
+    time: { defaultReveal: { month: 1, day: 1, hour: 0, minute: 0 } },
     assetsRoot: 'assets/themes/newyear/',
     tokens: {
       '--bg': '#070b14',

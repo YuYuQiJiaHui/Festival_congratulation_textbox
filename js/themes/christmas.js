@@ -8,6 +8,7 @@
   window.ShuxiaThemes.register({
     id: 'christmas',
     name: '圣诞夜',
+    time: { defaultReveal: { month: 12, day: 25, hour: 0, minute: 0 } },
     assetsRoot: 'assets/themes/christmas/',
     tokens: {
       '--bg': '#07110c',

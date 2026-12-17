@@ -36,11 +36,27 @@
     var id = String(value == null ? '' : value).trim().toLowerCase();
     return ID_PATTERN.test(id) ? id : DEFAULT_ID;
   }
+  function normalizeRevealRule(rule) {
+    var out = { month: 12, day: 25, hour: 0, minute: 0 };
+    if (!isObj(rule)) return out;
+    var month = Number(rule.month), day = Number(rule.day);
+    var hour = Number(rule.hour), minute = Number(rule.minute);
+    if (Number.isInteger(month) && month >= 1 && month <= 12) out.month = month;
+    var maxDay = new Date(2024, out.month, 0).getDate();
+    if (Number.isInteger(day) && day >= 1 && day <= maxDay) out.day = day;
+    if (Number.isInteger(hour) && hour >= 0 && hour <= 23) out.hour = hour;
+    if (Number.isInteger(minute) && minute >= 0 && minute <= 59) out.minute = minute;
+    return out;
+  }
+  function normalizeTime(time) {
+    return { defaultReveal: normalizeRevealRule(isObj(time) ? time.defaultReveal : null) };
+  }
   function normalizeTheme(theme) {
     var t = clone(theme);
     if (!t || typeof t !== 'object') throw new Error('主题包必须是对象。');
     if (typeof t.id !== 'string' || !ID_PATTERN.test(t.id)) throw new Error('主题 id 不合法。');
     t.name = typeof t.name === 'string' && t.name ? t.name : t.id;
+    t.time = normalizeTime(t.time);
     t.tokens = isObj(t.tokens) ? t.tokens : {};
     t.background = isObj(t.background) ? t.background : {};
     t.art = isObj(t.art) ? t.art : {};
@@ -190,6 +206,11 @@
       return { id: sid, name: t.styles[sid].name, description: t.styles[sid].description || '' };
     });
   }
+  function defaultRevealRule(themeId) {
+    var t = themeOrDefault(themeId);
+    if (!t) return normalizeRevealRule(null);
+    return clone(t.time.defaultReveal);
+  }
   function has(id) { return !!themeOrDefault(id); }
 
   root.ShuxiaThemes = {
@@ -201,6 +222,7 @@
     get: resolve,
     list: list,
     styles: styles,
+    defaultRevealRule: defaultRevealRule,
     current: current,
     currentId: currentId,
     currentStyleId: currentStyleId,
