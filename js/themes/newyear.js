@@ -118,6 +118,7 @@
       eyebrow: 'DENGHE · 灯河',
       ownerWord: '灯主',
       objectWord: '灯河',
+      objectIcon: 'lantern',
       objectUnit: '条',
       shareTitle: '邀请朋友来点灯',
       homeTitleHtml: '把愿望<br>挂进灯里。',

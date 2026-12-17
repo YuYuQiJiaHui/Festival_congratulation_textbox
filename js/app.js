@@ -73,11 +73,12 @@
   function iconSvg(name) {
     var icons = {
       tree: '<path d="M12 2 15 7h-2l3.5 6H14l3 6h-4v3h-2v-3H7l3-6H7.5L11 7H9l3-5z" fill="currentColor"/>',
+      lantern: '<path d="M9 3h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M10 6h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 10c0-1.7 1.8-3 4-3s4 1.3 4 3v5c0 1.7-1.8 3-4 3s-4-1.3-4-3v-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 7v11M9.6 9.3c1.5.5 3.3.5 4.8 0M9.6 15.7c1.5-.5 3.3-.5 4.8 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
       book: '<path d="M4 5.5c2.6-.8 5.3-.3 8 1.3 2.7-1.6 5.4-2.1 8-1.3v12c-2.6-.8-5.3-.3-8 1.3-2.7-1.6-5.4-2.1-8-1.3v-12Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.8v12" fill="none" stroke="currentColor" stroke-width="1.5"/>',
       letter: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
     };
     var body = icons[name] || '';
-    return body ? '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>' : '';
+    return body ? '<svg class="btn-icon" data-icon="' + name + '" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>' : '';
   }
   function encodeHashPart(value) { return encodeURIComponent(String(value)); }
   function themeCopy(key, fallback) {
@@ -578,16 +579,17 @@
       brandLink.setAttribute('aria-label', (cp.brand || '树下') + ' · 选择主题');
     }
     var objectWord = cp.objectWord || '树';
+    var objectIcon = cp.objectIcon || 'tree';
     var trees = await Store.getAllTrees();
     var counts = await Promise.all(trees.map(function (t) { return Store.getMessages(t.id).then(function (m) { return m.length; }); }));
     if (seq !== routeSeq) return;
     document.title = (cp.brand || '树下') + ' · 把祝福挂上' + (cp.objectWord === '灯河' ? '灯火里' : '树');
     var hasTrees = trees.length > 0;
     var primary = hasTrees
-      ? '<a class="btn btn-primary btn-scene" href="#/tree/' + esc(trees[0].id) + '">' + iconSvg('tree') + esc(cp.homeReturn || ('回到我的' + objectWord)) + '</a>'
-      : '<button class="btn btn-primary btn-scene" type="button" data-action="open-create">' + iconSvg('tree') + esc(cp.homePrimary || ('种下第一棵' + objectWord)) + '</button>';
+      ? '<a class="btn btn-primary btn-scene" href="#/tree/' + esc(trees[0].id) + '">' + iconSvg(objectIcon) + esc(cp.homeReturn || ('回到我的' + objectWord)) + '</a>'
+      : '<button class="btn btn-primary btn-scene" type="button" data-action="open-create">' + iconSvg(objectIcon) + esc(cp.homePrimary || ('种下第一棵' + objectWord)) + '</button>';
     var secondary = hasTrees
-      ? '<button class="btn btn-ghost btn-scene" type="button" data-action="open-create">' + iconSvg('tree') + esc(cp.homeSecondary || ('再种一棵' + objectWord)) + '</button>'
+      ? '<button class="btn btn-ghost btn-scene" type="button" data-action="open-create">' + iconSvg(objectIcon) + esc(cp.homeSecondary || ('再种一棵' + objectWord)) + '</button>'
       : '<button class="btn btn-ghost btn-scene" type="button" data-action="open-help">' + iconSvg('book') + esc(cp.homeHelp || '先看看它是怎么用的') + '</button>';
     var cards = trees.map(function (t, i) {
       return '<a class="tree-card glass" href="#/tree/' + esc(t.id) + '">' +

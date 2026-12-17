@@ -528,13 +528,15 @@ async function run() {
     contexts.push(ny);
     await ny.page.navigate(APP_URL);
     await ny.page.waitFor("document.querySelector('[data-action=\"open-create\"]')", 'newyear home');
+    const defaultHomeIcon = await ny.page.eval("(document.querySelector('[data-action=\"open-create\"] .btn-icon') || {}).getAttribute ? document.querySelector('[data-action=\"open-create\"] .btn-icon').getAttribute('data-icon') : null");
+    if (defaultHomeIcon !== 'tree') throw new Error('default home primary icon mismatch: ' + defaultHomeIcon);
     await ny.page.eval("document.querySelector('.brand').click(); true");
     await ny.page.waitFor("document.querySelector('.theme-gallery-card')", 'site theme gallery');
     const galleryState = await ny.page.eval("({ count: document.querySelectorAll('.theme-gallery-card').length, hasNewyear: !!document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"newyear\"]'), previewStages: document.querySelectorAll('.theme-gallery-stage .tree-stage, .theme-gallery-stage .lantern-stage').length, hash: location.hash })");
     if (galleryState.count < 2 || !galleryState.hasNewyear || galleryState.previewStages < 2) throw new Error('site theme gallery mismatch: ' + JSON.stringify(galleryState));
     await ny.page.screenshot('theme-picker.png');
     await ny.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"newyear\"]').click(); true");
-    await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage') && document.querySelector('.brand-cn').innerText === '灯河'", 'home switched to newyear', 15000);
+    await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage') && document.querySelector('.brand-cn').innerText === '灯河' && document.querySelector('[data-action=\"open-create\"] .btn-icon[data-icon=\"lantern\"]')", 'home switched to newyear', 15000);
     await ny.page.screenshot('owner-home-newyear.png');
     await ny.page.navigate(APP_URL);
     await ny.page.waitFor("document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'home keeps newyear after reload', 15000);
