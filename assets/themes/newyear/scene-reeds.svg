@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 260" width="1600" height="260" preserveAspectRatio="none">
+  <defs>
+    <g id="reedCluster">
+      <g fill="#03070f">
+        <path d="M0 260 Q58 232 126 244 Q172 230 232 246 L266 260 Z" opacity="0.9"/>
+        <path d="M300 260 Q336 242 380 248 Q406 240 430 260 Z" opacity="0.7"/>
+      </g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M38 258 C48 200 56 146 78 88" stroke="#1d3c38" stroke-width="4.2"/>
+        <path d="M76 258 C70 206 84 154 116 108" stroke="#24443d" stroke-width="3.4"/>
+        <path d="M110 258 C128 216 148 186 184 154" stroke="#182f2e" stroke-width="3"/>
+        <path d="M148 258 C138 224 140 190 156 162" stroke="#29483f" stroke-width="2.4"/>
+        <path d="M190 258 C204 222 214 198 238 176" stroke="#1c3633" stroke-width="2.8"/>
+        <path d="M58 204 C30 184 16 158 8 128" stroke="#25433c" stroke-width="2.2"/>
+        <path d="M92 182 C72 158 56 144 34 138" stroke="#1e3935" stroke-width="1.8"/>
+        <path d="M158 226 C184 204 204 198 228 196" stroke="#203b37" stroke-width="1.8"/>
+        <path d="M216 256 C232 230 252 214 278 204" stroke="#29473f" stroke-width="2"/>
+        <path d="M330 258 C340 228 358 204 384 190" stroke="#1c3532" stroke-width="2.6"/>
+        <path d="M364 258 C354 226 356 200 370 178" stroke="#25443c" stroke-width="2.2"/>
+        <path d="M400 258 C416 234 426 220 446 210" stroke="#1c3633" stroke-width="1.8"/>
+      </g>
+      <g fill="#c89b62">
+        <ellipse cx="78" cy="88" rx="4.2" ry="13" transform="rotate(-11 78 88)" opacity="0.85"/>
+        <ellipse cx="116" cy="108" rx="3.6" ry="11" transform="rotate(-18 116 108)" opacity="0.8"/>
+        <ellipse cx="184" cy="154" rx="3" ry="9" transform="rotate(20 184 154)" opacity="0.72"/>
+        <ellipse cx="156" cy="162" rx="2.4" ry="8" transform="rotate(6 156 162)" opacity="0.65"/>
+      </g>
+      <g fill="none" stroke="#c8a16a" stroke-width="1.2" opacity="0.42">
+        <path d="M52 242 C74 246 90 246 108 242"/>
+        <path d="M126 252 C148 248 172 250 192 254"/>
+        <path d="M306 252 C324 248 342 248 358 252"/>
+      </g>
+      <g fill="#f0c98c" opacity="0.22">
+        <circle cx="78" cy="112" r="5"/><circle cx="132" cy="196" r="3"/><circle cx="336" cy="214" r="4"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#reedCluster"/>
+  <use href="#reedCluster" transform="translate(1600 0) scale(-1 1)"/>
+</svg>

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 430" width="620" height="430" preserveAspectRatio="xMidYMax meet">
+  <defs>
+    <linearGradient id="pavWin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe3a6" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#e8a85d" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#8e4c26" stop-opacity="0.42"/>
+    </linearGradient>
+    <radialGradient id="pavGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd58d" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffd58d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pavRoof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a2740"/>
+      <stop offset="1" stop-color="#080e1a"/>
+    </linearGradient>
+    <linearGradient id="pavWood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#23140f"/>
+      <stop offset="0.55" stop-color="#4d2e21"/>
+      <stop offset="1" stop-color="#23140f"/>
+    </linearGradient>
+  </defs>
+
+  <ellipse cx="310" cy="392" rx="245" ry="34" fill="url(#pavGlow)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- top finial and ridge -->
+    <path d="M310 104 V162" stroke="#caa061" stroke-width="3.2" opacity="0.85"/>
+    <circle cx="310" cy="101" r="5" fill="#e7bd7c" stroke="none"/>
+    <path d="M260 166 Q287 154 310 138 Q333 154 360 166" stroke="#8d6a3f" stroke-width="2" opacity="0.76"/>
+    <!-- upper roof -->
+    <path d="M244 194 Q275 178 310 150 Q345 178 376 194 Q392 208 414 214 Q394 221 372 214 Q340 199 310 212 Q280 199 248 214 Q226 221 206 214 Q228 208 244 194Z" fill="url(#pavRoof)" stroke="#b68b56" stroke-width="1.7"/>
+    <path d="M234 204 Q270 190 310 164 Q350 190 386 204" stroke="#f2c47b" stroke-width="1" opacity="0.36"/>
+    <!-- middle roof -->
+    <path d="M188 272 Q240 252 310 224 Q380 252 432 272 Q464 288 488 294 Q458 302 428 294 Q372 270 310 288 Q248 270 192 294 Q162 302 132 294 Q156 288 188 272Z" fill="url(#pavRoof)" stroke="#b68b56" stroke-width="1.9"/>
+    <path d="M170 286 Q236 262 310 240 Q384 262 450 286" stroke="#f2c47b" stroke-width="1.2" opacity="0.4"/>
+    <path d="M152 294 Q246 276 310 260 Q374 276 468 294" stroke="#6e8aa8" stroke-width="1" opacity="0.25"/>
+    <!-- hanging lanterns under eaves -->
+    <path d="M184 300 V318 M436 300 V318" stroke="#c8a16a" stroke-width="1.4" opacity="0.74"/>
+    <g>
+      <ellipse cx="184" cy="327" rx="8" ry="10" fill="#eebf7c" opacity="0.88"/>
+      <ellipse cx="184" cy="327" rx="13" ry="16" fill="#ffcf86" opacity="0.16"/>
+      <path d="M184 337 V347" stroke="#d7ac6e" stroke-width="1.2"/>
+      <ellipse cx="438" cy="327" rx="8" ry="10" fill="#eebf7c" opacity="0.88"/>
+      <ellipse cx="438" cy="327" rx="13" ry="16" fill="#ffcf86" opacity="0.16"/>
+      <path d="M438 337 V347" stroke="#d7ac6e" stroke-width="1.2"/>
+    </g>
+    <!-- lower roof / veranda -->
+    <path d="M166 380 Q236 360 310 348 Q384 360 454 380 Q476 390 498 392 Q470 398 444 392 Q380 376 310 386 Q240 376 176 392 Q150 398 122 392 Q144 390 166 380Z" fill="#0b1322" stroke="#a5794e" stroke-width="1.5" opacity="0.96"/>
+  </g>
+
+  <!-- pavilion body -->
+  <g>
+    <rect x="210" y="284" width="200" height="104" fill="#07101d"/>
+    <rect x="218" y="286" width="184" height="5" fill="#2c1b15"/>
+    <!-- pillars -->
+    <rect x="206" y="282" width="11" height="108" fill="url(#pavWood)"/>
+    <rect x="279" y="282" width="10" height="108" fill="url(#pavWood)"/>
+    <rect x="331" y="282" width="10" height="108" fill="url(#pavWood)"/>
+    <rect x="403" y="282" width="11" height="108" fill="url(#pavWood)"/>
+    <g fill="url(#pavWin)" opacity="0.9">
+      <rect x="229" y="308" width="32" height="38" rx="15"/>
+      <rect x="250" y="308" width="16" height="38" rx="8" opacity="0.55"/>
+      <rect x="295" y="308" width="28" height="38" rx="14"/>
+      <rect x="348" y="308" width="28" height="38" rx="14"/>
+      <rect x="378" y="308" width="28" height="38" rx="14"/>
+    </g>
+    <g fill="none" stroke="#4a2a1c" stroke-width="1.5" opacity="0.8">
+      <path d="M229 318 H261 M229 330 H261 M245 308 V346"/>
+      <path d="M295 318 H323 M295 330 H323 M309 308 V346"/>
+      <path d="M348 318 H376 M348 330 H376 M362 308 V346"/>
+      <path d="M378 318 H404 M378 330 H404 M391 308 V346"/>
+    </g>
+    <!-- railing and steps -->
+    <g fill="none" stroke="#8f6944" stroke-width="2" opacity="0.8">
+      <path d="M176 364 H444 M176 376 H444"/>
+      <path d="M190 362 V396 M220 362 V398 M250 362 V399 M280 362 V400 M340 362 V400 M370 362 V399 M400 362 V398 M430 362 V396"/>
+    </g>
+    <rect x="270" y="390" width="80" height="5" rx="2" fill="#0d1524"/>
+    <rect x="258" y="398" width="104" height="5" rx="2" fill="#09111e"/>
+    <rect x="248" y="406" width="124" height="5" rx="2" fill="#060c17"/>
+  </g>
+
+  <!-- rocks and banks -->
+  <path d="M28 424 Q78 392 140 402 Q170 388 208 396 L228 412 L228 430 L20 430 Z" fill="#040a13"/>
+  <path d="M404 414 Q438 390 488 396 Q534 380 590 408 L600 430 L398 430 Z" fill="#040a13"/>
+  <path d="M40 414 Q92 390 150 398 M452 402 Q500 388 554 404" fill="none" stroke="#395572" stroke-width="1.4" opacity="0.3"/>
+  <g fill="#0a1320" opacity="0.95">
+    <path d="M80 396 Q86 352 74 320 Q96 340 100 396 Z"/>
+    <path d="M92 396 Q104 340 122 314 Q112 354 108 396 Z"/>
+    <path d="M516 396 Q506 358 516 326 Q528 354 526 396 Z"/>
+    <path d="M528 396 Q538 362 556 346 Q548 374 542 396 Z"/>
+  </g>
+  <g fill="#d4a262" opacity="0.1">
+    <ellipse cx="310" cy="404" rx="160" ry="14"/>
+  </g>
+</svg>

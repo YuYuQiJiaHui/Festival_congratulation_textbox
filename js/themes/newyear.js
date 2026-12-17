@@ -5,7 +5,7 @@
  *
  * 灯火夜：主题名「灯火夜」，品牌「灯河 / DENGHE」。
  * 默认样式「千灯阵」：有纵深的灯笼阵，而不是平面灯架。
- * 所有素材均为本地 SVG/CSS，不使用 emoji，不发起网络请求。
+ * 所有素材均为本地 SVG/CSS 与少量 emoji 点缀，不发起网络请求。
  */
 (function () {
   'use strict';
@@ -49,8 +49,13 @@
       layers: [
         { type: 'div', className: 'scene-newyear-moon' },
         { type: 'div', className: 'scene-newyear-haze' },
+        { type: 'image', src: 'scene-fireworks.svg', className: 'scene-newyear-fireworks' },
         { type: 'image', src: 'scene-mountains.svg', className: 'scene-mountains' },
-        { type: 'image', src: 'scene-river.svg', className: 'scene-river' }
+        { type: 'image', src: 'scene-pavilion.svg', className: 'scene-newyear-pavilion' },
+        { type: 'image', src: 'scene-river.svg', className: 'scene-river' },
+        { type: 'image', src: 'scene-boat.svg', className: 'scene-newyear-boat' },
+        { type: 'image', src: 'scene-reeds.svg', className: 'scene-newyear-reeds' },
+        { type: 'image', src: 'scene-plum.svg', className: 'scene-newyear-plum' }
       ],
       hero: {}
     },
@@ -98,8 +103,8 @@
     ],
     defaultStyle: 'lantern',
     ornaments: ['lantern', 'sky', 'star', 'moon', 'snowflake'],
-    decor: { emoji: [], images: [] },
-    emoji: { review: 'pending', items: [] },
+    decor: { emoji: ['🎇', '✨', '🏮', '🎆'], images: [] },
+    emoji: { review: 'approved', items: ['🎇', '✨', '🏮', '🎆'] },
     snow: {
       enabled: true,
       opacity: 0.50,

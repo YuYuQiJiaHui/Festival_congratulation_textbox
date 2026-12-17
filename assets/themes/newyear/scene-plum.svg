@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 420" width="1600" height="420" preserveAspectRatio="none">
+  <defs>
+    <g id="plumBlossom">
+      <g fill="#f4e8d6" opacity="0.95">
+        <ellipse cx="0" cy="-8" rx="5.4" ry="7.2"/>
+        <ellipse cx="7.6" cy="-2.5" rx="5.4" ry="7.2" transform="rotate(72 7.6 -2.5)"/>
+        <ellipse cx="4.7" cy="6.5" rx="5.4" ry="7.2" transform="rotate(144 4.7 6.5)"/>
+        <ellipse cx="-4.7" cy="6.5" rx="5.4" ry="7.2" transform="rotate(216 -4.7 6.5)"/>
+        <ellipse cx="-7.6" cy="-2.5" rx="5.4" ry="7.2" transform="rotate(288 -7.6 -2.5)"/>
+      </g>
+      <circle cx="0" cy="0" r="3.2" fill="#d7a15a"/>
+      <circle cx="-1" cy="-1" r="1.1" fill="#ffe8b5" opacity="0.85"/>
+    </g>
+    <g id="plumSide">
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-12 4 C84 42 132 96 228 128 S392 206 488 250" stroke="#3a251d" stroke-width="10"/>
+        <path d="M-12 4 C84 42 132 96 228 128 S392 206 488 250" stroke="#7a4c32" stroke-width="2.2" opacity="0.6"/>
+        <path d="M176 112 C212 70 270 48 338 42" stroke="#2f1e18" stroke-width="5.5"/>
+        <path d="M276 152 C330 124 396 112 452 126" stroke="#39241d" stroke-width="4.5"/>
+        <path d="M390 204 C438 190 486 194 530 216" stroke="#2f1e18" stroke-width="3.5"/>
+        <path d="M104 74 C134 108 142 144 132 188" stroke="#36231c" stroke-width="4"/>
+        <path d="M452 126 C476 102 504 84 540 78" stroke="#36231c" stroke-width="3"/>
+        <path d="M318 40 C330 26 346 14 364 8" stroke="#2f1e18" stroke-width="2.6"/>
+      </g>
+      <g fill="none" stroke="#8a5a3d" stroke-width="1" opacity="0.34">
+        <path d="M210 126 q16 -14 30 -8M340 140 q14 10 28 8M414 172 q10 -10 22 -6M150 104 q8 12 22 12"/>
+      </g>
+      <g>
+        <use href="#plumBlossom" transform="translate(338 42) scale(1.25)"/>
+        <use href="#plumBlossom" transform="translate(446 96) scale(0.9) rotate(26)"/>
+        <use href="#plumBlossom" transform="translate(228 128) scale(1.15) rotate(-14)"/>
+        <use href="#plumBlossom" transform="translate(178 112) scale(0.72) rotate(18)"/>
+        <use href="#plumBlossom" transform="translate(452 126) scale(1.0) rotate(12)"/>
+        <use href="#plumBlossom" transform="translate(538 78) scale(0.8) rotate(-10)"/>
+        <use href="#plumBlossom" transform="translate(132 188) scale(0.82) rotate(30)"/>
+        <use href="#plumBlossom" transform="translate(64 42) scale(0.65) rotate(8)"/>
+        <use href="#plumBlossom" transform="translate(364 8) scale(0.62) rotate(40)"/>
+        <use href="#plumBlossom" transform="translate(488 250) scale(0.8) rotate(22)"/>
+        <use href="#plumBlossom" transform="translate(530 216) scale(0.55) rotate(-18)"/>
+        <use href="#plumBlossom" transform="translate(96 134) scale(0.5) rotate(50)"/>
+      </g>
+      <g fill="#d99c98" opacity="0.75">
+        <circle cx="254" cy="102" r="3.2"/><circle cx="308" cy="70" r="2.6"/><circle cx="386" cy="126" r="3"/>
+        <circle cx="120" cy="64" r="2.4"/><circle cx="472" cy="172" r="2.8"/><circle cx="162" cy="156" r="2.2"/>
+        <circle cx="508" cy="102" r="2.4"/><circle cx="214" cy="154" r="2.2"/>
+      </g>
+      <g fill="#e6f0ff" opacity="0.52">
+        <circle cx="66" cy="52" r="1.1"/><circle cx="196" cy="88" r="1.2"/><circle cx="270" cy="138" r="1"/>
+        <circle cx="412" cy="132" r="1.1"/><circle cx="494" cy="228" r="1"/><circle cx="516" cy="94" r="0.9"/>
+        <circle cx="146" cy="176" r="1"/><circle cx="350" cy="56" r="0.9"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#plumSide"/>
+  <use href="#plumSide" transform="translate(1600 0) scale(-1 1)"/>
+</svg>

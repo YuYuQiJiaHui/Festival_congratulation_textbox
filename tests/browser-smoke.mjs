@@ -535,6 +535,7 @@ async function run() {
     await ny.page.screenshot('theme-picker.png');
     await ny.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"newyear\"]').click(); true");
     await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage') && document.querySelector('.brand-cn').innerText === '灯河'", 'home switched to newyear', 15000);
+    await ny.page.screenshot('owner-home-newyear.png');
     await ny.page.navigate(APP_URL);
     await ny.page.waitFor("document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'home keeps newyear after reload', 15000);
     await ny.page.eval("document.querySelector('[data-action=\"open-create\"]').click(); true");
@@ -546,10 +547,11 @@ async function run() {
     await ny.page.eval(setValueScript('#create-name', '千灯测试'));
     await ny.page.eval("document.querySelector('#create-form').requestSubmit(); true");
     await ny.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'newyear tree stage', 20000);
-    const nyState = await ny.page.eval("({ theme: document.documentElement.getAttribute('data-theme'), style: document.documentElement.getAttribute('data-style'), brand: document.querySelector('.brand-cn').innerText, deco: document.querySelectorAll('.lantern-deco').length, triggers: document.querySelectorAll('.lantern-trigger').length, heading: document.querySelector('.tree-side h1').innerText })");
-    if (nyState.theme !== 'newyear' || nyState.style !== 'lantern' || nyState.brand !== '灯河' || nyState.deco < 5) throw new Error('newyear tree state mismatch: ' + JSON.stringify(nyState));
+    await ny.page.waitFor("(() => { const imgs = Array.from(document.querySelectorAll('#scene-bg img')); return imgs.length >= 7 && imgs.every(img => img.complete && img.naturalWidth > 0); })()", 'newyear scene assets loaded');
+    const nyState = await ny.page.eval("({ theme: document.documentElement.getAttribute('data-theme'), style: document.documentElement.getAttribute('data-style'), brand: document.querySelector('.brand-cn').innerText, deco: document.querySelectorAll('.lantern-deco').length, triggers: document.querySelectorAll('.lantern-trigger').length, heading: document.querySelector('.tree-side h1').innerText, postGroups: document.querySelectorAll('.lantern-post-group').length, posts: document.querySelectorAll('.lantern-post').length, charms: Array.from(document.querySelectorAll('.lantern-charm')).map(el => el.textContent), sceneImgs: Array.from(document.querySelectorAll('#scene-bg img')).map(img => img.getAttribute('src') + ':' + (img.complete && img.naturalWidth > 0)) })");
+    if (nyState.theme !== 'newyear' || nyState.style !== 'lantern' || nyState.brand !== '灯河' || nyState.deco < 5 || nyState.postGroups < 10 || nyState.posts < 10 || nyState.charms.length < 4 || nyState.charms.join('').indexOf('🏮') === -1) throw new Error('newyear tree state mismatch: ' + JSON.stringify(nyState));
     await ny.page.screenshot('owner-tree-newyear.png');
-    ok('newyear theme creates a lantern stage with new brand');
+    ok('newyear theme creates a lantern stage with new brand, timber posts and emoji charms');
 
     await ny.page.eval("document.querySelector('[data-action=\"open-share\"]').click(); true");
     await ny.page.waitFor("document.querySelector('#share-url')", 'newyear share modal');
