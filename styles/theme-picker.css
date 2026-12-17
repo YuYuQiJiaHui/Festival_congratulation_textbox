@@ -1,0 +1,144 @@
+/* 愿望盒 · theme picker gallery
+ * GPL-3.0-or-later. Local styles only, no external resources.
+ */
+.theme-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.theme-gallery-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel-dark);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.theme-gallery-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--line-strong);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+}
+.theme-gallery-card.is-current {
+  border-color: rgba(231, 200, 143, 0.76);
+  box-shadow: 0 0 0 1px rgba(231, 200, 143, 0.32), 0 16px 44px rgba(0, 0, 0, 0.24);
+}
+.theme-gallery-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.theme-gallery-preview {
+  position: relative;
+  display: block;
+  height: 176px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: #0b1310;
+}
+.theme-gallery-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+}
+.theme-gallery-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, transparent 42%, rgba(3, 8, 6, 0.42));
+  pointer-events: none;
+}
+.theme-gallery-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+.theme-gallery-stage .tree-stage,
+.theme-gallery-stage .lantern-stage {
+  width: min(100%, 128px);
+  margin: 0;
+  border-radius: 16px;
+}
+.theme-gallery-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1d170e;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.theme-gallery-card.is-current .theme-gallery-badge {
+  opacity: 1;
+  transform: none;
+}
+.theme-gallery-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 15px 15px;
+}
+.theme-gallery-eyebrow {
+  color: var(--gold);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+}
+.theme-gallery-name {
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.25;
+}
+.theme-gallery-desc {
+  display: -webkit-box;
+  min-height: 38px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.create-theme-hint {
+  margin-top: 6px;
+  padding-left: 11px;
+  border-left: 2px solid var(--line-strong);
+}
+@media (max-width: 640px) {
+  .theme-gallery {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .theme-gallery-preview {
+    height: 144px;
+  }
+  .theme-gallery-stage .tree-stage,
+  .theme-gallery-stage .lantern-stage {
+    width: min(100%, 104px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-gallery-card,
+  .theme-gallery-badge {
+    transition: none;
+  }
+}

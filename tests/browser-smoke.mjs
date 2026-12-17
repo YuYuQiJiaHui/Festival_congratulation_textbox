@@ -523,19 +523,25 @@ async function run() {
     ok('backup restored in fresh context with 3 letters');
     ok('backup restored plaintext drafts');
 
-    // New Year theme: lantern array with depth, new brand, invite/write keeps theme
+    // Theme picker: homepage brand opens the gallery; create inherits the selected theme.
     const ny = await newContext(browserCdp, 'newyear');
     contexts.push(ny);
     await ny.page.navigate(APP_URL);
     await ny.page.waitFor("document.querySelector('[data-action=\"open-create\"]')", 'newyear home');
+    await ny.page.eval("document.querySelector('.brand').click(); true");
+    await ny.page.waitFor("document.querySelector('.theme-gallery-card')", 'site theme gallery');
+    const galleryState = await ny.page.eval("({ count: document.querySelectorAll('.theme-gallery-card').length, hasNewyear: !!document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"newyear\"]'), previewStages: document.querySelectorAll('.theme-gallery-stage .tree-stage, .theme-gallery-stage .lantern-stage').length, hash: location.hash })");
+    if (galleryState.count < 2 || !galleryState.hasNewyear || galleryState.previewStages < 2) throw new Error('site theme gallery mismatch: ' + JSON.stringify(galleryState));
+    await ny.page.screenshot('theme-picker.png');
+    await ny.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"newyear\"]').click(); true");
+    await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage') && document.querySelector('.brand-cn').innerText === '灯河'", 'home switched to newyear', 15000);
+    await ny.page.navigate(APP_URL);
+    await ny.page.waitFor("document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'home keeps newyear after reload', 15000);
     await ny.page.eval("document.querySelector('[data-action=\"open-create\"]').click(); true");
     await ny.page.waitFor("document.querySelector('#create-form')", 'newyear create modal');
-    const themeIds = await ny.page.eval("Array.from(document.querySelectorAll('#create-theme option')).map(function(o){return o.value;}).join(',')");
-    if (themeIds.indexOf('newyear') === -1) throw new Error('newyear theme missing from create selector: ' + themeIds);
-    await ny.page.eval(setValueScript('#create-theme', 'newyear'));
-    const nyCreateState = await ny.page.eval("(() => { const t = window.ShuxiaThemes.get('newyear'); const expected = window.ShuxiaCore.toLocalInputValue(window.ShuxiaCore.defaultRevealTime(Date.now(), window.ShuxiaThemes.defaultRevealRule('newyear'))); return { style: document.querySelector('#create-style').value, styleOptions: Array.from(document.querySelectorAll('#create-style option')).map(function (o) { return o.value; }).join(','), reveal: document.querySelector('#create-reveal').value, expected: expected, defaultTheme: t.id }; })()");
-    if (nyCreateState.style !== 'lantern' || nyCreateState.styleOptions !== 'lantern' || nyCreateState.reveal !== nyCreateState.expected) throw new Error('newyear create state mismatch: ' + JSON.stringify(nyCreateState));
-    ok('theme default reveal time and style selector follow the chosen theme');
+    const nyCreateState = await ny.page.eval("(() => { const t = window.ShuxiaThemes.get('newyear'); const expected = window.ShuxiaCore.toLocalInputValue(window.ShuxiaCore.defaultRevealTime(Date.now(), window.ShuxiaThemes.defaultRevealRule('newyear'))); return { hasThemeSelect: !!document.querySelector('#create-theme'), hasStyleSelect: !!document.querySelector('#create-style'), hint: (document.querySelector('.create-theme-hint') || {}).innerText || '', reveal: document.querySelector('#create-reveal').value, expected: expected, defaultTheme: t.id }; })()");
+    if (nyCreateState.hasThemeSelect || nyCreateState.hasStyleSelect || nyCreateState.reveal !== nyCreateState.expected || nyCreateState.hint.indexOf('灯火夜') === -1) throw new Error('newyear create state mismatch: ' + JSON.stringify(nyCreateState));
+    ok('home brand opens theme gallery over previews; create inherits the selected theme');
     await ny.page.eval(setValueScript('#create-owner', '灯河测试'));
     await ny.page.eval(setValueScript('#create-name', '千灯测试'));
     await ny.page.eval("document.querySelector('#create-form').requestSubmit(); true");
@@ -577,14 +583,13 @@ async function run() {
     // Switching an existing tree's theme keeps its key and reveal time.
     const nyBefore = await ny.page.eval("window.ShuxiaStore.getAllTrees().then(function (list) { const t = list[0]; return { revealAt: t.revealAt, key: JSON.stringify(t.privateKeyJwk), themeId: t.themeId, styleId: t.styleId }; })");
     await ny.page.eval("document.querySelector('[data-action=\"open-switch-theme\"]').click(); true");
-    await ny.page.waitFor("document.querySelector('#switch-theme-form')", 'switch theme modal');
-    await ny.page.eval(setValueScript('#switch-theme', 'christmas'));
-    const switchState = await ny.page.eval("({ style: document.querySelector('#switch-style').value, options: Array.from(document.querySelectorAll('#switch-style option')).map(function (o) { return o.value; }).join(',') })");
-    if (switchState.style !== 'tree' || switchState.options !== 'tree') throw new Error('switch style options mismatch: ' + JSON.stringify(switchState));
-    await ny.page.eval("document.querySelector('#switch-theme-form').requestSubmit(); true");
+    await ny.page.waitFor("document.querySelector('.theme-gallery-card[data-action=\"pick-tree-theme\"]')", 'tree theme gallery');
+    await ny.page.eval("document.querySelector('[data-action=\"pick-tree-theme\"][data-theme-id=\"christmas\"][data-style-id=\"tree\"]').click(); true");
     await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'christmas' && document.querySelector('.tree-svg') && document.querySelector('.brand-cn').innerText === '树下'", 'tree after theme switch', 15000);
     const nyAfter = await ny.page.eval("window.ShuxiaStore.getAllTrees().then(function (list) { const t = list[0]; return { revealAt: t.revealAt, key: JSON.stringify(t.privateKeyJwk), themeId: t.themeId, styleId: t.styleId }; })");
     if (nyAfter.themeId !== 'christmas' || nyAfter.styleId !== 'tree' || nyAfter.revealAt !== nyBefore.revealAt || nyAfter.key !== nyBefore.key) throw new Error('switch theme changed protected fields: ' + JSON.stringify({ before: nyBefore, after: nyAfter }));
+    const siteAfterTreeSwitch = await ny.page.eval("window.localStorage.getItem('wishbox_site_theme_v1') || ''");
+    if (siteAfterTreeSwitch.indexOf('newyear') === -1) throw new Error('switching tree theme changed homepage theme: ' + siteAfterTreeSwitch);
     await ny.page.screenshot('owner-tree-switched-theme.png');
     ok('existing tree switches theme and style without touching key or reveal time');
 

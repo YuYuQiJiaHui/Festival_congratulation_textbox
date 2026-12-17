@@ -89,17 +89,64 @@
     var rule = Themes.defaultRevealRule ? Themes.defaultRevealRule(themeId) : null;
     return Core.defaultRevealTime(now == null ? Date.now() : now, rule);
   }
-  function themeOptionsHtml(selectedId) {
-    return Themes.list().map(function (t) {
-      var selected = t.id === selectedId ? ' selected' : '';
-      return '<option value="' + esc(t.id) + '"' + selected + '>' + esc(t.name) + '</option>';
-    }).join('');
+  var SITE_THEME_KEY = 'wishbox_site_theme_v1';
+  function getSiteThemeSelection() {
+    var themeId = Themes.DEFAULT_ID;
+    var styleId = Themes.normalizeStyleId(themeId, '');
+    try {
+      var saved = JSON.parse(window.localStorage.getItem(SITE_THEME_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        var theme = Themes.get(Themes.normalizeId(saved.themeId));
+        if (theme) {
+          themeId = theme.id;
+          styleId = Themes.normalizeStyleId(theme.id, saved.styleId);
+        }
+      }
+    } catch (e) { /* storage unavailable: fall back to default */ }
+    return { themeId: themeId, styleId: styleId };
   }
-  function styleOptionsHtml(themeId, selectedStyleId) {
-    return Themes.styles(themeId).map(function (s) {
-      var selected = s.id === selectedStyleId ? ' selected' : '';
-      return '<option value="' + esc(s.id) + '"' + selected + '>' + esc(s.name) + '</option>';
-    }).join('');
+  function saveSiteThemeSelection(themeId, styleId) {
+    try {
+      var theme = Themes.get(themeId) || Themes.get(Themes.DEFAULT_ID);
+      if (!theme) return;
+      window.localStorage.setItem(SITE_THEME_KEY, JSON.stringify({
+        themeId: theme.id,
+        styleId: Themes.normalizeStyleId(theme.id, styleId)
+      }));
+    } catch (e) { /* ignore */ }
+  }
+  function applySiteTheme() {
+    var selection = getSiteThemeSelection();
+    return Themes.apply(selection.themeId, selection.styleId);
+  }
+  function themeGalleryHtml(selectedThemeId, selectedStyleId, action, treeId) {
+    var cards = [];
+    Themes.list().forEach(function (themeSummary) {
+      themeSummary.styles.forEach(function (styleSummary) {
+        var theme = Themes.get(themeSummary.id, styleSummary.id);
+        if (!theme) return;
+        var copy = theme.copy || {};
+        var bg = theme.background && theme.background.css ? theme.background.css : '';
+        var isCurrent = theme.id === selectedThemeId && theme.styleId === selectedStyleId;
+        var attrs = ' data-action="' + esc(action) + '" data-theme-id="' + esc(theme.id) + '" data-style-id="' + esc(theme.styleId) + '"';
+        if (treeId) attrs += ' data-tree-id="' + esc(treeId) + '"';
+        cards.push(
+          '<button type="button" class="theme-gallery-card' + (isCurrent ? ' is-current' : '') + '"' + attrs + ' aria-pressed="' + (isCurrent ? 'true' : 'false') + '">' +
+            '<span class="theme-gallery-preview">' +
+              (bg ? '<span class="theme-gallery-bg" style="background:' + esc(bg) + '"></span>' : '') +
+              '<span class="theme-gallery-stage" aria-hidden="true">' + renderStage(null, theme) + '</span>' +
+              '<span class="theme-gallery-badge">' + (isCurrent ? '使用中' : '') + '</span>' +
+            '</span>' +
+            '<span class="theme-gallery-copy">' +
+              '<span class="theme-gallery-eyebrow">' + esc(theme.name) + '</span>' +
+              '<span class="theme-gallery-name">' + esc(copy.brand || theme.name) + ' · ' + esc(theme.styleName || '默认样式') + '</span>' +
+              '<span class="theme-gallery-desc">' + esc(theme.styleDescription || copy.homeLead || '') + '</span>' +
+            '</span>' +
+          '</button>'
+        );
+      });
+    });
+    return '<div class="theme-gallery" role="group" aria-label="可选择的主题">' + cards.join('') + '</div>';
   }
   function themeForRecord(rec) {
     return Themes.get(rec && rec.themeId, rec && rec.styleId) || Themes.get(Themes.DEFAULT_ID);
@@ -522,9 +569,14 @@
   // Home
   // ---------------------------------------------------------------------------
   async function routeHome(seq) {
-    var theme = Themes.apply(Themes.DEFAULT_ID);
+    var theme = applySiteTheme();
     applyChrome(theme);
     var cp = theme.copy || {};
+    var brandLink = document.querySelector('.brand');
+    if (brandLink) {
+      brandLink.setAttribute('title', '选择主题');
+      brandLink.setAttribute('aria-label', (cp.brand || '树下') + ' · 选择主题');
+    }
     var objectWord = cp.objectWord || '树';
     var trees = await Store.getAllTrees();
     var counts = await Promise.all(trees.map(function (t) { return Store.getMessages(t.id).then(function (m) { return m.length; }); }));
@@ -1299,64 +1351,34 @@
   // Create tree
   // ---------------------------------------------------------------------------
   function openCreateModal() {
-    var defaultThemeId = Themes.normalizeId(Themes.currentId() || Themes.DEFAULT_ID);
-    var defaultTheme = Themes.get(defaultThemeId) || Themes.get(Themes.DEFAULT_ID);
-    defaultThemeId = defaultTheme.id;
-    var defaultStyleId = Themes.normalizeStyleId(defaultThemeId, Themes.currentStyleId());
+    var current = Themes.current() || Themes.get(Themes.DEFAULT_ID) || {};
+    var defaultThemeId = Themes.normalizeId(current.id || Themes.DEFAULT_ID);
+    var defaultStyleId = Themes.normalizeStyleId(defaultThemeId, current.styleId || '');
+    var defaultTheme = Themes.get(defaultThemeId, defaultStyleId) || Themes.get(Themes.DEFAULT_ID) || {};
+    var cp = defaultTheme.copy || {};
     var defaultReveal = themeRevealAt(defaultThemeId);
-    var themeOptions = themeOptionsHtml(defaultThemeId);
-    var styleOptions = styleOptionsHtml(defaultThemeId, defaultStyleId);
     openModal(
-      modalHead(themeCopy('createTitle', '种一棵树'), themeCopy('createEyebrow', '新的一棵树')) +
-      '<p class="modal-note" id="create-note">' + esc(themeCopy('createNote', '树的私钥和以后收到的信都只存在这台设备的浏览器里。种好以后请立刻备份。')) + '</p>' +
+      modalHead(cp.createTitle || '种一棵树', cp.createEyebrow || '新的一棵树') +
+      '<p class="modal-note" id="create-note">' + esc(cp.createNote || '树的私钥和以后收到的信都只存在这台设备的浏览器里。种好以后请立刻备份。') + '</p>' +
+      '<p class="modal-note create-theme-hint">将使用当前主题：' + esc(defaultTheme.name || '') + ' · ' + esc(defaultTheme.styleName || '默认样式') +
+        '。要换主题，请先返回首页点左上角的「' + esc(cp.brand || '树下') + '」。</p>' +
       '<form id="create-form" class="form-stack" novalidate>' +
-        '<label class="field"><span>主题 <em>每种主题可包含不同样式</em></span>' +
-          '<select id="create-theme">' + themeOptions + '</select></label>' +
-        '<label class="field"><span>样式 <em>同一主题下的不同呈现</em></span>' +
-          '<select id="create-style">' + styleOptions + '</select></label>' +
         '<label class="field"><span>你的名字 <em>会显示在邀请上</em></span>' +
           '<input id="create-owner" type="text" maxlength="24" autocomplete="off" placeholder="你的名字或昵称" required></label>' +
-        '<label class="field"><span id="create-name-label">树的名字 <em>可以留空</em></span>' +
-          '<input id="create-name" type="text" maxlength="24" autocomplete="off" placeholder="未命名的树"></label>' +
+        '<label class="field"><span id="create-name-label">' + esc(cp.objectNameLabel || '树的名字') + ' <em>可以留空</em></span>' +
+          '<input id="create-name" type="text" maxlength="24" autocomplete="off" placeholder="' + esc(cp.objectNamePlaceholder || '未命名的树') + '"></label>' +
         '<label class="field"><span>拆封时刻 <em>按本机时间</em></span>' +
           '<input id="create-reveal" type="datetime-local" value="' + esc(Core.toLocalInputValue(defaultReveal)) + '"></label>' +
         '<p class="modal-note" id="create-reveal-note">拆封时刻按本机时间计算，不会联网校时；到点前信会封在树上，页面里不会提前拆开。</p>' +
         '<p class="form-error" id="create-error" hidden></p>' +
         '<div class="form-actions">' +
-          '<button class="btn btn-primary" type="submit" id="create-submit">' + esc(themeCopy('createLabel', '种下这棵树')) + '</button>' +
+          '<button class="btn btn-primary" type="submit" id="create-submit">' + esc(cp.createLabel || '种下这棵树') + '</button>' +
           '<button class="btn btn-text" type="button" data-action="close-modal">再想想</button>' +
         '</div>' +
       '</form>');
     var form = document.getElementById('create-form');
     var errorEl = document.getElementById('create-error');
     var submitEl = document.getElementById('create-submit');
-    var themeSelectEl = document.getElementById('create-theme');
-    var styleSelectEl = document.getElementById('create-style');
-    var revealInputEl = document.getElementById('create-reveal');
-    var nameLabelEl = document.getElementById('create-name-label');
-    var nameInputEl = document.getElementById('create-name');
-    var createNoteEl = document.getElementById('create-note');
-    function syncCreateStyles() {
-      var t = Themes.get(themeSelectEl ? themeSelectEl.value : defaultThemeId) || defaultTheme;
-      if (styleSelectEl) styleSelectEl.innerHTML = styleOptionsHtml(t.id, t.defaultStyle);
-    }
-    function syncCreateCopy(resetReveal) {
-      var t = Themes.get(themeSelectEl ? themeSelectEl.value : defaultThemeId) || Themes.current();
-      var c = (t && t.copy) || {};
-      var head = document.querySelector('.modal-head');
-      if (head) {
-        var eb = head.querySelector('.eyebrow'); if (eb) eb.textContent = c.createEyebrow || '新的一棵树';
-        var h2 = head.querySelector('h2'); if (h2) h2.textContent = c.createTitle || '种一棵树';
-      }
-      if (createNoteEl) createNoteEl.textContent = c.createNote || '树的私钥和以后收到的信都只存在这台设备的浏览器里。种好以后请立刻备份。';
-      if (nameLabelEl) nameLabelEl.innerHTML = esc(c.objectNameLabel || '树的名字') + ' <em>可以留空</em>';
-      if (nameInputEl) nameInputEl.placeholder = c.objectNamePlaceholder || '未命名的树';
-      if (submitEl && !submitEl.disabled) submitEl.textContent = c.createLabel || '种下这棵树';
-      if (resetReveal && revealInputEl) revealInputEl.value = Core.toLocalInputValue(themeRevealAt(t.id));
-    }
-    if (themeSelectEl) themeSelectEl.addEventListener('change', function () { syncCreateStyles(); syncCreateCopy(true); });
-    syncCreateStyles();
-    syncCreateCopy(false);
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       errorEl.hidden = true;
@@ -1368,14 +1390,12 @@
         if (!isFinite(revealAt)) throw new Error('请选择一个合法的拆封时刻。');
         submitEl.disabled = true;
         submitEl.classList.add('is-busy');
-        submitEl.textContent = themeCopy('createBusyLabel', '正在种树…');
+        submitEl.textContent = cp.createBusyLabel || '正在种树…';
         var keys = await Core.generateTreeKeys();
         var treeId = await Core.deriveTreeId(keys.publicKey);
         var plantedAt = Date.now();
-        var themeSelect = document.getElementById('create-theme');
-        var styleSelect = document.getElementById('create-style');
-        var chosenThemeId = Themes.normalizeId(themeSelect ? themeSelect.value : Themes.DEFAULT_ID);
-        var chosenStyleId = Themes.normalizeStyleId(chosenThemeId, styleSelect ? styleSelect.value : '');
+        var chosenThemeId = defaultThemeId;
+        var chosenStyleId = defaultStyleId;
         var tree = {
           v: 1, id: treeId, ownerName: ownerName, treeName: treeName,
           themeId: chosenThemeId, styleId: chosenStyleId,
@@ -1385,7 +1405,7 @@
         };
         await Store.putTree(tree);
         closeModal(true);
-        var chosenTheme = Themes.get(chosenThemeId) || {};
+        var chosenTheme = Themes.get(chosenThemeId, chosenStyleId) || {};
         toast((chosenTheme.copy && chosenTheme.copy.createToast) || '树种好了。请尽快备份密钥。');
         navigate('#/tree/' + encodeURIComponent(tree.id));
       } catch (err) {
@@ -1393,7 +1413,7 @@
         errorEl.hidden = false;
         submitEl.disabled = false;
         submitEl.classList.remove('is-busy');
-        submitEl.textContent = themeCopy('createLabel', '种下这棵树');
+        submitEl.textContent = cp.createLabel || '种下这棵树';
       }
     });
   }
@@ -1401,6 +1421,15 @@
   // ---------------------------------------------------------------------------
   // Switch the theme / style of an existing tree
   // ---------------------------------------------------------------------------
+  function openSiteThemeModal() {
+    var selection = getSiteThemeSelection();
+    openModal(
+      modalHead('选择主题', '首页外观') +
+      '<p class="modal-note">点击一个主题卡片，首页会立刻换装。之后种下的树 / 灯河会沿用这里的主题；已经种下的树仍保留自己的主题，可以在各自页面里换主题。</p>' +
+      themeGalleryHtml(selection.themeId, selection.styleId, 'pick-site-theme', ''),
+      { wide: true });
+  }
+
   function openSwitchThemeModal(tree) {
     var currentThemeId = Themes.normalizeId(tree.themeId || Themes.DEFAULT_ID);
     var currentStyleId = Themes.normalizeStyleId(currentThemeId, tree.styleId || '');
@@ -1409,49 +1438,9 @@
     var objectWord = cp.objectWord || '树';
     openModal(
       modalHead('换一个主题', '外观') +
-      '<p class="modal-note">只换这个' + esc(objectWord) + '的外观和文案；密钥、已有的信和拆封时刻都不会变。</p>' +
-      '<form id="switch-theme-form" class="form-stack" novalidate>' +
-        '<label class="field"><span>主题</span>' +
-          '<select id="switch-theme">' + themeOptionsHtml(currentThemeId) + '</select></label>' +
-        '<label class="field"><span>样式</span>' +
-          '<select id="switch-style">' + styleOptionsHtml(currentThemeId, currentStyleId) + '</select></label>' +
-        '<p class="form-error" id="switch-error" hidden></p>' +
-        '<div class="form-actions">' +
-          '<button class="btn btn-primary" type="submit" id="switch-submit">换上这个主题</button>' +
-          '<button class="btn btn-text" type="button" data-action="close-modal">取消</button>' +
-        '</div>' +
-      '</form>');
-    var form = document.getElementById('switch-theme-form');
-    var errorEl = document.getElementById('switch-error');
-    var submitEl = document.getElementById('switch-submit');
-    var themeSelectEl = document.getElementById('switch-theme');
-    var styleSelectEl = document.getElementById('switch-style');
-    function syncStyles() {
-      var t = Themes.get(themeSelectEl ? themeSelectEl.value : currentThemeId) || Themes.current();
-      if (styleSelectEl) styleSelectEl.innerHTML = styleOptionsHtml(t.id, t.defaultStyle);
-    }
-    if (themeSelectEl) themeSelectEl.addEventListener('change', syncStyles);
-    form.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      errorEl.hidden = true;
-      try {
-        var tid = Themes.normalizeId(themeSelectEl ? themeSelectEl.value : currentThemeId);
-        var sid = Themes.normalizeStyleId(tid, styleSelectEl ? styleSelectEl.value : '');
-        var updated = {};
-        Object.keys(tree).forEach(function (key) { updated[key] = tree[key]; });
-        updated.themeId = tid;
-        updated.styleId = sid;
-        submitEl.disabled = true;
-        await Store.putTree(updated);
-        closeModal(true);
-        toast('主题已经换了。');
-        renderRoute();
-      } catch (err) {
-        errorEl.textContent = errMsg(err);
-        errorEl.hidden = false;
-        submitEl.disabled = false;
-      }
-    });
+      '<p class="modal-note">点击一个主题卡片，只换这个' + esc(objectWord) + '的外观和文案；密钥、已有的信和拆封时刻都不会变。</p>' +
+      themeGalleryHtml(currentThemeId, currentStyleId, 'pick-tree-theme', tree.id),
+      { wide: true });
   }
 
   // ---------------------------------------------------------------------------
@@ -1777,6 +1766,36 @@
       case 'open-backup': await openBackupModal(); return;
       case 'open-create': openCreateModal(); return;
       case 'open-promo': openPromoModal(); return;
+      case 'pick-site-theme': {
+        var siteThemeId = Themes.normalizeId(el.getAttribute('data-theme-id'));
+        var siteStyleId = Themes.normalizeStyleId(siteThemeId, el.getAttribute('data-style-id'));
+        saveSiteThemeSelection(siteThemeId, siteStyleId);
+        var pickedSiteTheme = Themes.apply(siteThemeId, siteStyleId);
+        closeModal(true);
+        toast('主题已经换成「' + ((pickedSiteTheme && pickedSiteTheme.name) || '') + ' · ' + ((pickedSiteTheme && pickedSiteTheme.styleName) || '') + '」。');
+        renderRoute();
+        return;
+      }
+      case 'pick-tree-theme': {
+        var pickedTreeId = el.getAttribute('data-tree-id');
+        var pickedTree = await Store.getTree(pickedTreeId);
+        if (!pickedTree) { toast('找不到这棵树。', true); return; }
+        var pickedThemeId = Themes.normalizeId(el.getAttribute('data-theme-id'));
+        var pickedStyleId = Themes.normalizeStyleId(pickedThemeId, el.getAttribute('data-style-id'));
+        if (pickedTree.themeId === pickedThemeId && pickedTree.styleId === pickedStyleId) {
+          closeModal(true);
+          return;
+        }
+        var updatedTree = {};
+        Object.keys(pickedTree).forEach(function (key) { updatedTree[key] = pickedTree[key]; });
+        updatedTree.themeId = pickedThemeId;
+        updatedTree.styleId = pickedStyleId;
+        await Store.putTree(updatedTree);
+        closeModal(true);
+        toast('主题已经换了。');
+        renderRoute();
+        return;
+      }
       case 'open-switch-theme': {
         var switchTree = await Store.getTree(el.getAttribute('data-tree-id'));
         if (!switchTree) { toast('找不到这棵树。', true); return; }
@@ -1966,6 +1985,12 @@
   function init() {
     initSnow();
     document.addEventListener('click', function (e) {
+      var brandClicked = e.target.closest ? e.target.closest('.brand') : null;
+      if (brandClicked && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && parseRoute().name === 'home') {
+        e.preventDefault();
+        openSiteThemeModal();
+        return;
+      }
       var el = e.target.closest ? e.target.closest('[data-action]') : null;
       if (!el) return;
       if (el.tagName === 'A') return;
