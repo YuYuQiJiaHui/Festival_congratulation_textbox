@@ -62,9 +62,6 @@ button { color: inherit; }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); flex-shrink: 0; }
 .brand-mark { width: 32px; height: 32px; filter: drop-shadow(0 0 12px rgba(231, 200, 143, 0.24)); }
-.brand-mark .brand-lantern { display: none; }
-[data-theme="newyear"] .brand-mark .brand-tree { display: none; }
-[data-theme="newyear"] .brand-mark .brand-lantern { display: inline; }
 .brand-text { display: flex; flex-direction: column; line-height: 1; gap: 4px; }
 .brand-cn { font-family: var(--serif); font-size: 23px; letter-spacing: 0.18em; }
 .brand-en { font-size: 9px; letter-spacing: 0.36em; color: var(--muted); }

@@ -51,6 +51,15 @@
   function normalizeTime(time) {
     return { defaultReveal: normalizeRevealRule(isObj(time) ? time.defaultReveal : null) };
   }
+  function normalizeIcons(icons) {
+    var src = isObj(icons) ? icons : {};
+    var mark = typeof src.mark === 'string' && src.mark ? src.mark : 'tree';
+    return {
+      mark: mark,
+      object: typeof src.object === 'string' && src.object ? src.object : mark,
+      favicon: typeof src.favicon === 'string' && src.favicon ? src.favicon : 'favicon.svg'
+    };
+  }
   function normalizeTheme(theme) {
     var t = clone(theme);
     if (!t || typeof t !== 'object') throw new Error('主题包必须是对象。');
@@ -65,6 +74,7 @@
     t.decor = isObj(t.decor) ? t.decor : {};
     t.emoji = isObj(t.emoji) ? t.emoji : { review: 'pending', items: [] };
     t.snow = isObj(t.snow) ? t.snow : {};
+    t.icons = normalizeIcons(t.icons);
     t.metaColor = typeof t.metaColor === 'string' ? t.metaColor : '#07110c';
     t.assetsRoot = typeof t.assetsRoot === 'string' ? t.assetsRoot : 'assets/themes/' + t.id + '/';
 
@@ -146,6 +156,7 @@
     merged.styleOrder = theme.styleOrder.slice();
     merged.stage = theme.styles[sid].stage || 'tree';
     merged.copy = isObj(merged.copy) ? merged.copy : {};
+    merged.icons = normalizeIcons(merged.icons);
     return merged;
   }
   function cssVarName(key) {

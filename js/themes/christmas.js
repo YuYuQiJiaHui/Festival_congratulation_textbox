@@ -10,6 +10,7 @@
     name: '圣诞夜',
     time: { defaultReveal: { month: 12, day: 25, hour: 0, minute: 0 } },
     assetsRoot: 'assets/themes/christmas/',
+    icons: { mark: 'tree', object: 'tree', favicon: 'assets/themes/christmas/favicon.svg' },
     tokens: {
       '--bg': '#07110c',
       '--bg-2': '#0a1711',

@@ -537,6 +537,8 @@ async function run() {
     await ny.page.screenshot('theme-picker.png');
     await ny.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"newyear\"]').click(); true");
     await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage') && document.querySelector('.brand-cn').innerText === '灯河' && document.querySelector('[data-action=\"open-create\"] .btn-icon[data-icon=\"lantern\"]')", 'home switched to newyear', 15000);
+    const newyearChrome = await ny.page.eval("({ brandIcon: document.querySelector('.brand-mark').getAttribute('data-icon'), favicon: document.querySelector('#site-favicon').getAttribute('href'), treeIcons: document.querySelectorAll('.brand-mark [data-icon=\"tree\"]').length })");
+    if (newyearChrome.brandIcon !== 'lantern' || newyearChrome.treeIcons !== 0 || !newyearChrome.favicon.endsWith('assets/themes/newyear/favicon.svg')) throw new Error('newyear chrome icon mismatch: ' + JSON.stringify(newyearChrome));
     await ny.page.screenshot('owner-home-newyear.png');
     await ny.page.navigate(APP_URL);
     await ny.page.waitFor("document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'home keeps newyear after reload', 15000);
@@ -582,6 +584,10 @@ async function run() {
     const nyResult = await nyGuest.page.eval("({ brand: document.querySelector('.brand-cn').innerText, field: document.querySelector('#result-field').value, img: (document.querySelector('.result-art img') || {}).src || '' })");
     if (nyResult.brand !== '灯河' || nyResult.field.indexOf('XT1.') !== 0 || nyResult.img.indexOf('data:image/png;base64,') !== 0) throw new Error('newyear result mismatch: ' + JSON.stringify({ brand: nyResult.brand, field: nyResult.field.slice(0, 8), hasImg: !!nyResult.img }));
     await nyGuest.page.screenshot('guest-result-newyear.png');
+    await nyGuest.page.eval("location.hash = '#/outbox'; true");
+    await nyGuest.page.waitFor("location.hash === '#/outbox' && document.querySelector('.outbox-card') && document.querySelector('.brand-cn').innerText === '灯河'", 'newyear outbox keeps invitation theme', 15000);
+    const nyOutbox = await nyGuest.page.eval("({ cards: document.querySelectorAll('.outbox-card').length, brand: document.querySelector('.brand-cn').innerText })");
+    if (nyOutbox.cards !== 1 || nyOutbox.brand !== '灯河') throw new Error('newyear outbox mismatch: ' + JSON.stringify(nyOutbox));
     ok('newyear invite/write flow keeps theme through card result');
 
     // Switching an existing tree's theme keeps its key and reveal time.
@@ -596,6 +602,20 @@ async function run() {
     if (siteAfterTreeSwitch.indexOf('newyear') === -1) throw new Error('switching tree theme changed homepage theme: ' + siteAfterTreeSwitch);
     await ny.page.screenshot('owner-tree-switched-theme.png');
     ok('existing tree switches theme and style without touching key or reveal time');
+
+    // Homepage only lists trees that belong to the active site theme.
+    await ny.page.navigate(APP_URL);
+    await ny.page.waitFor("document.querySelector('#app .view') && !document.querySelector('.view-loading')", 'home after tree theme switched', 15000);
+    const isolatedHome = await ny.page.eval("({ cards: document.querySelectorAll('.tree-card').length, brandIcon: document.querySelector('.brand-mark').getAttribute('data-icon'), brand: document.querySelector('.brand-cn').innerText })");
+    if (isolatedHome.cards !== 0 || isolatedHome.brandIcon !== 'lantern' || isolatedHome.brand !== '灯河') throw new Error('homepage leaked another theme tree: ' + JSON.stringify(isolatedHome));
+    await ny.page.eval("document.querySelector('.brand').click(); true");
+    await ny.page.waitFor("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"christmas\"]')", 'site gallery after tree switch');
+    await ny.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"christmas\"]').click(); true");
+    await ny.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'christmas' && document.querySelector('.tree-card') && document.querySelector('.brand-mark').getAttribute('data-icon') === 'tree' && document.querySelector('#site-favicon').getAttribute('href').endsWith('assets/themes/christmas/favicon.svg')", 'home only shows christmas after site switch', 15000);
+    const isolatedHomeChristmas = await ny.page.eval("({ cards: document.querySelectorAll('.tree-card').length, treeIcons: document.querySelectorAll('.tree-card .mini-tree[data-icon=\"tree\"]').length, brandIcon: document.querySelector('.brand-mark').getAttribute('data-icon') })");
+    if (isolatedHomeChristmas.cards !== 1 || isolatedHomeChristmas.treeIcons !== 1 || isolatedHomeChristmas.brandIcon !== 'tree') throw new Error('homepage christmas isolation mismatch: ' + JSON.stringify(isolatedHomeChristmas));
+    await ny.page.screenshot('owner-home-christmas-isolated.png');
+    ok('homepage cards are isolated by active theme; brand icon and favicon follow theme icons');
 
     const allErrors = [...owner.page.errors, ...guest.page.errors, ...writer.page.errors, ...restore.page.errors, ...ny.page.errors, ...nyGuest.page.errors].filter((e) => !e.includes('favicon'));
     if (allErrors.length) throw new Error('Browser errors:\n' + allErrors.join('\n'));

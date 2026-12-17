@@ -70,7 +70,7 @@
     catch (e) { return location.origin + location.pathname; }
   }
   function inviteUrl(token) { return siteUrl() + '#/invite/' + token; }
-  function iconSvg(name) {
+  function iconSvg(name, className) {
     var icons = {
       tree: '<path d="M12 2 15 7h-2l3.5 6H14l3 6h-4v3h-2v-3H7l3-6H7.5L11 7H9l3-5z" fill="currentColor"/>',
       lantern: '<path d="M9 3h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M10 6h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 10c0-1.7 1.8-3 4-3s4 1.3 4 3v5c0 1.7-1.8 3-4 3s-4-1.3-4-3v-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 7v11M9.6 9.3c1.5.5 3.3.5 4.8 0M9.6 15.7c1.5-.5 3.3-.5 4.8 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
@@ -78,7 +78,24 @@
       letter: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
     };
     var body = icons[name] || '';
-    return body ? '<svg class="btn-icon" data-icon="' + name + '" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>' : '';
+    return body ? '<svg class="' + esc(className || 'btn-icon') + '" data-icon="' + esc(name) + '" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>' : '';
+  }
+  function brandMarkSvg(name) {
+    var marks = {
+      tree: '<path d="M20 4l7 11h-4l6 10h-5l7 11H9l7-11h-5l6-10h-4L20 4z" fill="#e7c88f"/><rect x="18" y="36" width="4" height="4" rx="1" fill="#8fbf9f"/>',
+      lantern: '<path d="M20 4v6" fill="none" stroke="#f2c47b" stroke-width="1.8" stroke-linecap="round"/><rect x="14" y="9" width="12" height="3" rx="1" fill="#f2c47b"/><ellipse cx="20" cy="23" rx="10" ry="11" fill="#d06555"/><ellipse cx="20" cy="23" rx="6.5" ry="8" fill="#ffcf8a" opacity="0.9"/><path d="M20 16l2.2 4.4 4.8.6-3.5 3.2 1 4.8-4.5-2.6-4.5 2.6 1-4.8-3.5-3.2 4.8-.6z" fill="#fff3d2"/><rect x="15" y="34" width="10" height="2.6" rx="1" fill="#f2c47b"/><path d="M18 37v2.6M22 37v2.6" fill="none" stroke="#f2c47b" stroke-width="1.4" stroke-linecap="round"/>'
+    };
+    return marks[name] || marks.tree;
+  }
+  function themeIcons(theme) {
+    var t = theme || Themes.current() || Themes.get(Themes.DEFAULT_ID) || {};
+    var icons = t.icons || {};
+    var fallback = (t.copy && t.copy.objectIcon) || 'tree';
+    return {
+      mark: icons.mark || fallback,
+      object: icons.object || fallback,
+      favicon: icons.favicon || 'favicon.svg'
+    };
   }
   function encodeHashPart(value) { return encodeURIComponent(String(value)); }
   function themeCopy(key, fallback) {
@@ -183,6 +200,14 @@
     var brandEnEl = document.querySelector('.brand-en');
     if (brandCn) brandCn.textContent = brand;
     if (brandEnEl) brandEnEl.textContent = brandEn;
+    var icons = themeIcons(theme);
+    var brandMark = document.getElementById('brand-mark');
+    if (brandMark) {
+      brandMark.innerHTML = brandMarkSvg(icons.mark);
+      brandMark.setAttribute('data-icon', icons.mark);
+    }
+    var favicon = document.getElementById('site-favicon');
+    if (favicon) favicon.setAttribute('href', icons.favicon);
     var brandLink = document.querySelector('.brand');
     if (brandLink) brandLink.setAttribute('aria-label', brand + ' · 回到我的' + objectWord);
     var homeNav = document.querySelector('.site-nav a[href="#/"]');
@@ -322,10 +347,8 @@
     return '<section class="view view-error glass"><p class="eyebrow">' + esc(w.brand) + '</p><h1>' + esc(title) + '</h1>' +
       '<p>' + esc(message) + '</p><div class="button-row" style="justify-content:center"><a class="btn btn-ghost" href="#/">回到我的' + esc(w.object) + '</a></div></section>';
   }
-  function miniTreeSvg() {
-    return '<svg class="mini-tree" viewBox="0 0 40 40" aria-hidden="true">' +
-      '<path d="M20 4l8 13h-5l7 11h-6l7 10H9l7-10H10l7-11H12L20 4z" fill="#e7c88f"/>' +
-      '<rect x="18" y="34" width="4" height="5" rx="1" fill="#8fbf9f"/></svg>';
+  function miniObjectSvg(name) {
+    return iconSvg(name, 'mini-tree');
   }
 
   // ---------------------------------------------------------------------------
@@ -570,6 +593,7 @@
   // Home
   // ---------------------------------------------------------------------------
   async function routeHome(seq) {
+    try { window.sessionStorage.removeItem('shuxia_invite_hint_v1'); } catch (e) { /* ignore */ }
     var theme = applySiteTheme();
     applyChrome(theme);
     var cp = theme.copy || {};
@@ -579,8 +603,11 @@
       brandLink.setAttribute('aria-label', (cp.brand || '树下') + ' · 选择主题');
     }
     var objectWord = cp.objectWord || '树';
-    var objectIcon = cp.objectIcon || 'tree';
-    var trees = await Store.getAllTrees();
+    var objectIcon = themeIcons(theme).object;
+    var allTrees = await Store.getAllTrees();
+    var trees = allTrees.filter(function (t) {
+      return Themes.normalizeId(t.themeId || Themes.DEFAULT_ID) === theme.id;
+    });
     var counts = await Promise.all(trees.map(function (t) { return Store.getMessages(t.id).then(function (m) { return m.length; }); }));
     if (seq !== routeSeq) return;
     document.title = (cp.brand || '树下') + ' · 把祝福挂上' + (cp.objectWord === '灯河' ? '灯火里' : '树');
@@ -593,10 +620,10 @@
       : '<button class="btn btn-ghost btn-scene" type="button" data-action="open-help">' + iconSvg('book') + esc(cp.homeHelp || '先看看它是怎么用的') + '</button>';
     var cards = trees.map(function (t, i) {
       return '<a class="tree-card glass" href="#/tree/' + esc(t.id) + '">' +
-        '<div class="tree-card-top">' + miniTreeSvg() + '<span class="tree-card-name">' + esc(t.treeName) + '</span>' +
+        '<div class="tree-card-top">' + miniObjectSvg(objectIcon) + '<span class="tree-card-name">' + esc(t.treeName) + '</span>' +
         '<span class="badge">' + counts[i] + ' 封' + esc(cp.letterNoun || '信') + '</span></div>' +
         '<p class="tree-card-owner">@' + esc(t.ownerName) + ' · ' + esc(t.sourceCode) + '</p>' +
-        '<p class="tree-card-code">种于 ' + esc(Core.formatLocalDateTime(t.plantedAt)) + '</p>' +
+        '<p class="tree-card-code">' + esc(cp.plantedLabel || '种于') + ' ' + esc(Core.formatLocalDateTime(t.plantedAt)) + '</p>' +
         '<p class="tree-card-countdown">' + esc(formatCountdown(t.revealAt)) + '</p></a>';
     }).join('');
     var objectUnit = cp.objectUnit || (objectWord === '灯河' ? '条' : '棵');
@@ -933,9 +960,10 @@
   }
 
   async function routeWrite(seq, draftId) {
-    // 从邀请页进入写作时，跟随目标主题；纯本地写作则使用默认主题。
-    var writeThemeId = Themes.DEFAULT_ID;
-    var writeStyleId = '';
+    // 从邀请页进入写作时，跟随目标主题；纯本地写作跟随首页当前主题。
+    var siteSelection = getSiteThemeSelection();
+    var writeThemeId = siteSelection.themeId;
+    var writeStyleId = siteSelection.styleId;
     try {
       var hintToken = window.sessionStorage.getItem('shuxia_invite_hint_v1');
       if (hintToken) {
@@ -950,7 +978,10 @@
     var cp = theme.copy || {};
     var w = themeWords();
     var existing = null;
-    var drafts = await Store.getAllDrafts();
+    var allDrafts = await Store.getAllDrafts();
+    var drafts = allDrafts.filter(function (d) {
+      return Themes.normalizeId(d.themeId || Themes.DEFAULT_ID) === theme.id;
+    });
     if (draftId) {
       existing = await Store.getDraft(draftId);
       if (seq !== routeSeq) return;
@@ -961,7 +992,7 @@
       }
     }
     if (seq !== routeSeq) return;
-    var autoKey = 'shuxia_write_autosave_v1';
+    var autoKey = 'shuxia_write_autosave_v1:' + theme.id;
     var draft = { senderName: '', text: '', ornament: 'ball', stickers: [] };
     if (existing) {
       draft.senderName = existing.senderName || '';
@@ -1091,12 +1122,14 @@
           record = {
             id: existing.id, senderName: cleaned.senderName, text: cleaned.text,
             ornament: cleaned.ornament, stickers: stickers,
+            themeId: theme.id, styleId: theme.styleId,
             sentAt: existing.sentAt, createdAt: existing.createdAt || existing.sentAt, updatedAt: now
           };
         } else {
           record = {
             id: makeLocalId('dr_'), senderName: cleaned.senderName, text: cleaned.text,
             ornament: cleaned.ornament, stickers: stickers,
+            themeId: theme.id, styleId: theme.styleId,
             sentAt: now, createdAt: now, updatedAt: now
           };
         }
@@ -1164,7 +1197,6 @@
         };
         await Store.putOutbox(record);
         await Store.deleteDraft(draftId);
-        try { window.sessionStorage.removeItem('shuxia_invite_hint_v1'); } catch (e) { /* ignore */ }
         closeModal(true);
         location.hash = '#/result/' + encodeURIComponent(record.id);
       } catch (err) {
@@ -1184,7 +1216,7 @@
     var rec = records.find(function (r) { return r.id === id; });
     if (seq !== routeSeq) return;
     if (!rec) {
-      var fallbackTheme = Themes.apply(Themes.DEFAULT_ID);
+      var fallbackTheme = applySiteTheme();
       applyChrome(fallbackTheme);
       document.title = '找不到这封信 · ' + ((fallbackTheme.copy && fallbackTheme.copy.brand) || '树下');
       appEl.innerHTML = errorView('找不到这封信', '它可能只存在于另一台设备的寄件箱里。让朋友重新写一封，或回到你的树。');
@@ -1248,10 +1280,27 @@
   // Outbox
   // ---------------------------------------------------------------------------
   async function routeOutbox(seq) {
-    var theme = Themes.apply(Themes.DEFAULT_ID);
+    var selection = getSiteThemeSelection();
+    try {
+      var hintToken = window.sessionStorage.getItem('shuxia_invite_hint_v1');
+      if (hintToken) {
+        var hintInvite = await Core.parseInviteToken(hintToken);
+        if (hintInvite) {
+          selection = {
+            themeId: Themes.normalizeId(hintInvite.themeId || Themes.DEFAULT_ID),
+            styleId: hintInvite.styleId || ''
+          };
+        }
+      }
+    } catch (e) { /* ignore */ }
+    if (seq !== routeSeq) return;
+    var theme = Themes.apply(selection.themeId, selection.styleId);
     applyChrome(theme);
     var w = themeWords();
-    var records = await Store.getAllOutbox();
+    var allRecords = await Store.getAllOutbox();
+    var records = allRecords.filter(function (r) {
+      return Themes.normalizeId(r.themeId || Themes.DEFAULT_ID) === theme.id;
+    });
     if (seq !== routeSeq) return;
     document.title = '寄出的信 · ' + ((theme.copy && theme.copy.brand) || '树下');
     var list = records.length ? records.map(function (r) {
@@ -1427,7 +1476,7 @@
     var selection = getSiteThemeSelection();
     openModal(
       modalHead('选择主题', '首页外观') +
-      '<p class="modal-note">点击一个主题卡片，首页会立刻换装。之后种下的树 / 灯河会沿用这里的主题；已经种下的树仍保留自己的主题，可以在各自页面里换主题。</p>' +
+      '<p class="modal-note">点击一个主题卡片，首页会立刻换装，并只展示这个主题的树 / 灯河、寄件和存稿；其他主题的内容各自保存在本机，不会混进来。之后种下的树 / 灯河会沿用这里的主题；已经种下的树仍保留自己的主题，可以在各自页面里换主题。</p>' +
       themeGalleryHtml(selection.themeId, selection.styleId, 'pick-site-theme', ''),
       { wide: true });
   }
@@ -1953,7 +2002,7 @@
     var route;
     try { route = parseRoute(); }
     catch (e) { appEl.innerHTML = errorView('这页打不开', '地址格式不对。'); return; }
-    applyChrome(Themes.apply(Themes.DEFAULT_ID));
+    applyChrome(applySiteTheme());
     appEl.innerHTML = loadingHtml();
     try {
       switch (route.name) {

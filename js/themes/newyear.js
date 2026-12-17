@@ -15,6 +15,7 @@
     name: '灯火夜',
     time: { defaultReveal: { month: 1, day: 1, hour: 0, minute: 0 } },
     assetsRoot: 'assets/themes/newyear/',
+    icons: { mark: 'lantern', object: 'lantern', favicon: 'assets/themes/newyear/favicon.svg' },
     tokens: {
       '--bg': '#070b14',
       '--bg-2': '#0c1220',
@@ -126,6 +127,7 @@
       homePrimary: '点第一盏灯',
       homeReturn: '回到我的灯河',
       homeSecondary: '再点一盏',
+      plantedLabel: '点亮于',
       homeHelp: '先看看它是怎么用的',
       homeWrite: '写一封',
       homeNote: '不用等邀请：随时可以先「写一封」，信会先存在这台设备里；拿到灯主的邀请链接后再选它寄出。收到邀请也可以直接在邀请页写。',
