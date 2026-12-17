@@ -523,7 +523,55 @@ async function run() {
     ok('backup restored in fresh context with 3 letters');
     ok('backup restored plaintext drafts');
 
-    const allErrors = [...owner.page.errors, ...guest.page.errors, ...writer.page.errors, ...restore.page.errors].filter((e) => !e.includes('favicon'));
+    // New Year theme: lantern array with depth, new brand, invite/write keeps theme
+    const ny = await newContext(browserCdp, 'newyear');
+    contexts.push(ny);
+    await ny.page.navigate(APP_URL);
+    await ny.page.waitFor("document.querySelector('[data-action=\"open-create\"]')", 'newyear home');
+    await ny.page.eval("document.querySelector('[data-action=\"open-create\"]').click(); true");
+    await ny.page.waitFor("document.querySelector('#create-form')", 'newyear create modal');
+    const themeIds = await ny.page.eval("Array.from(document.querySelectorAll('#create-theme option')).map(function(o){return o.value;}).join(',')");
+    if (themeIds.indexOf('newyear') === -1) throw new Error('newyear theme missing from create selector: ' + themeIds);
+    await ny.page.eval("document.querySelector('#create-theme').value = 'newyear'; true");
+    await ny.page.eval(setValueScript('#create-owner', '灯河测试'));
+    await ny.page.eval(setValueScript('#create-name', '千灯测试'));
+    await ny.page.eval("document.querySelector('#create-form').requestSubmit(); true");
+    await ny.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'newyear tree stage', 20000);
+    const nyState = await ny.page.eval("({ theme: document.documentElement.getAttribute('data-theme'), style: document.documentElement.getAttribute('data-style'), brand: document.querySelector('.brand-cn').innerText, deco: document.querySelectorAll('.lantern-deco').length, triggers: document.querySelectorAll('.lantern-trigger').length, heading: document.querySelector('.tree-side h1').innerText })");
+    if (nyState.theme !== 'newyear' || nyState.style !== 'lantern' || nyState.brand !== '灯河' || nyState.deco < 5) throw new Error('newyear tree state mismatch: ' + JSON.stringify(nyState));
+    await ny.page.screenshot('owner-tree-newyear.png');
+    ok('newyear theme creates a lantern stage with new brand');
+
+    await ny.page.eval("document.querySelector('[data-action=\"open-share\"]').click(); true");
+    await ny.page.waitFor("document.querySelector('#share-url')", 'newyear share modal');
+    const nyInviteUrl = await ny.page.eval("document.querySelector('#share-url').value");
+    await ny.page.eval("document.querySelector('.modal-close').click(); true");
+    const nyGuest = await newContext(browserCdp, 'newyear-guest');
+    contexts.push(nyGuest);
+    await nyGuest.page.navigate(nyInviteUrl);
+    await nyGuest.page.waitFor("document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage') && document.querySelector('#invite-write')", 'newyear invite page', 20000);
+    const nyInviteState = await nyGuest.page.eval("({ brand: document.querySelector('.brand-cn').innerText, cta: document.querySelector('#invite-write').innerText, title: document.title })");
+    if (nyInviteState.brand !== '灯河' || nyInviteState.cta.indexOf('写一封') === -1) throw new Error('newyear invite state mismatch: ' + JSON.stringify(nyInviteState));
+    await nyGuest.page.screenshot('guest-invite-newyear-mobile.png');
+    await nyGuest.page.eval("document.querySelector('#invite-write').click(); true");
+    await nyGuest.page.waitFor("location.hash === '#/write' && document.querySelector('#write-form')", 'newyear write page from invite');
+    await nyGuest.page.waitFor("document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'newyear write page keeps theme', 10000);
+    await nyGuest.page.eval(setValueScript('#write-name', '灯客'));
+    await nyGuest.page.eval(setValueScript('#write-text', '愿新年的灯一直亮着。'));
+    await nyGuest.page.eval("document.querySelector('#write-form').requestSubmit(); true");
+    await nyGuest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form')", 'newyear draft saved');
+    await nyGuest.page.eval("document.querySelector('.form-actions [data-action=\"open-seal-draft\"]').click(); true");
+    await nyGuest.page.waitFor("document.querySelector('#seal-draft-form')", 'newyear seal modal');
+    const nyPrefilled = await nyGuest.page.eval("document.querySelector('#seal-draft-invite').value");
+    if (nyPrefilled !== nyInviteUrl) throw new Error('newyear invite hint not prefilled');
+    await nyGuest.page.eval("document.querySelector('#seal-draft-form').requestSubmit(); true");
+    await nyGuest.page.waitFor("location.hash.startsWith('#/result/') && document.querySelector('#result-field')", 'newyear result page', 20000);
+    const nyResult = await nyGuest.page.eval("({ brand: document.querySelector('.brand-cn').innerText, field: document.querySelector('#result-field').value, img: (document.querySelector('.result-art img') || {}).src || '' })");
+    if (nyResult.brand !== '灯河' || nyResult.field.indexOf('XT1.') !== 0 || nyResult.img.indexOf('data:image/png;base64,') !== 0) throw new Error('newyear result mismatch: ' + JSON.stringify({ brand: nyResult.brand, field: nyResult.field.slice(0, 8), hasImg: !!nyResult.img }));
+    await nyGuest.page.screenshot('guest-result-newyear.png');
+    ok('newyear invite/write flow keeps theme through card result');
+
+    const allErrors = [...owner.page.errors, ...guest.page.errors, ...writer.page.errors, ...restore.page.errors, ...ny.page.errors, ...nyGuest.page.errors].filter((e) => !e.includes('favicon'));
     if (allErrors.length) throw new Error('Browser errors:\n' + allErrors.join('\n'));
 
     console.log('browser test OK (' + checks.length + ' checks)');

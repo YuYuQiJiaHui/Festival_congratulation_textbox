@@ -47,15 +47,16 @@
     footerMuted: 'rgba(239,230,212,0.38)',
     caption: 'rgba(239,230,212,0.58)'
   };
-  function resolvePalette(data) {
-    var art = {};
+  function resolveTheme(data) {
     try {
       var themes = root.ShuxiaThemes;
-      if (themes) {
-        var theme = themes.get(data && data.themeId);
-        if (theme && theme.art) art = theme.art;
-      }
-    } catch (e) { art = {}; }
+      if (themes) return themes.get(data && data.themeId, data && data.styleId);
+    } catch (e) { /* fall back to defaults */ }
+    return null;
+  }
+  function resolvePalette(data) {
+    var theme = resolveTheme(data);
+    var art = (theme && theme.art) || {};
     var pal = {};
     Object.keys(DEFAULT_PALETTE).forEach(function (key) {
       pal[key] = (art[key] == null || art[key] === '') ? DEFAULT_PALETTE[key] : art[key];
@@ -142,14 +143,18 @@
     roundRect(ctx, 52, 52, W - 104, H - 104, 18);
     ctx.stroke();
   }
-  function drawHeader(ctx, rightText, pal) {
+  function drawHeader(ctx, rightText, pal, copy) {
     pal = pal || DEFAULT_PALETTE;
+    copy = copy || {};
+    var brand = copy.brand || '树下';
+    var brandEn = copy.brandEn || 'SHUXIA';
+    var brandLine = Array.from(brand).join(' ') + '  /  ' + Array.from(brandEn).join(' ');
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillStyle = pal.gold;
     ctx.font = '500 25px ' + SANS;
-    ctx.fillText('树  下  /  S H U X I A', 84, 92);
+    ctx.fillText(brandLine, 84, 92);
     if (rightText) {
       ctx.textAlign = 'right';
       ctx.fillStyle = pal.headerMuted;
@@ -167,6 +172,28 @@
     ctx.fillStyle = pal.footerMuted;
     ctx.font = '400 18px ' + SANS;
     ctx.fillText(text, W / 2, H - 78);
+    ctx.restore();
+  }
+  function drawLanternMotif(ctx, cx, baseY, height, alpha, pal) {
+    pal = pal || DEFAULT_PALETTE;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = pal.tree;
+    var rows = 4;
+    for (var r = 0; r < rows; r++) {
+      var y = baseY - height + height * (r / rows) * 0.84 + height * 0.13;
+      var half = height * (0.14 + r * 0.085);
+      var count = 2 + r;
+      for (var i = 0; i < count; i++) {
+        var t = count === 1 ? 0.5 : i / (count - 1);
+        var x = cx - half + t * half * 2;
+        var rx = height * (0.048 + r * 0.012);
+        var ry = rx * 1.12;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
   function drawTreeSilhouette(ctx, cx, baseY, height, alpha, pal) {
@@ -600,6 +627,8 @@
   function makeMessageCard(data) {
     data = data || {};
     var pal = resolvePalette(data);
+    var theme = resolveTheme(data);
+    var copy = (theme && theme.copy) || {};
     // 2.5x device scale keeps the long-payload QR at 4-5 pixels per module.
     var S = 2.5;
     var c = document.createElement('canvas');
@@ -608,7 +637,7 @@
     var ctx = c.getContext('2d');
     ctx.scale(S, S);
     drawScene(ctx, data.field ? String(data.field).slice(0, 64) : 'message', pal);
-    drawHeader(ctx, '', pal);
+    drawHeader(ctx, '', pal, copy);
     var cx = 70, cy = 122, cw = 940, ch = 1210;
     var ix = cx + 64, right = cx + cw - 64, iw = right - ix;
     // --- paper card ---
@@ -643,8 +672,9 @@
     wash.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = wash;
     ctx.fillRect(cx, cy, cw, ch);
-    // A quiet forest watermark under the stickers.
-    drawTreeSilhouette(ctx, cx + cw * 0.80, cy + 670, 360, 0.045, pal);
+    // A quiet brand watermark under the stickers.
+    if (theme && theme.id === 'newyear') drawLanternMotif(ctx, cx + cw * 0.80, cy + 700, 360, 0.045, pal);
+    else drawTreeSilhouette(ctx, cx + cw * 0.80, cy + 670, 360, 0.045, pal);
     ctx.restore();
     ctx.save();
     ctx.strokeStyle = pal.accentSoft;
@@ -664,7 +694,7 @@
     ctx.font = '600 28px ' + SANS;
     ctx.fillText('To', ix, cy + 92);
     ctx.fillStyle = pal.paperInk;
-    var recipient = '@' + (data.recipient || data.ownerName || '树主');
+    var recipient = '@' + (data.recipient || data.ownerName || copy.cardRecipientFallback || '树主');
     fitText(ctx, recipient, iw - 120, 46, SERIF, '700');
     ctx.fillText(recipient, ix + 58, cy + 92);
     ctx.restore();
@@ -698,14 +728,14 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = pal.accent;
     ctx.font = '600 19px ' + SANS;
-    ctx.fillText('封 缄 联  ·  SCAN TO UNSEAL', fx, qy + 36);
+    ctx.fillText(copy.cardSealLabel || '封 缄 联  ·  SCAN TO UNSEAL', fx, qy + 36);
     ctx.fillStyle = pal.paperInkSoft;
     ctx.font = '500 30px ' + SERIF;
-    ctx.fillText('把这张贺卡发给树主', fx, qy + 92);
+    ctx.fillText(copy.cardOwnerLine1 || '把这张贺卡发给树主', fx, qy + 92);
     ctx.fillStyle = pal.paperMuted;
     ctx.font = '400 21px ' + SANS;
-    ctx.fillText('树主在《树下》上传这张图片，', fx, qy + 146);
-    ctx.fillText('信就会飞到树上。', fx, qy + 180);
+    ctx.fillText(copy.cardOwnerLine2 || '树主在《树下》上传这张图片，', fx, qy + 146);
+    ctx.fillText(copy.cardOwnerLine3 || '信就会飞到树上。', fx, qy + 180);
     ctx.fillStyle = pal.paperFaint;
     ctx.font = '400 17px ' + SANS;
     ctx.fillText('扫不了图？让发信人复制', fx, qy + 262);
@@ -717,7 +747,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.caption;
     ctx.font = '400 24px ' + SANS;
-    ctx.fillText('把这张贺卡发给树主 · 树主在《树下》里上传图片就能拆开', W / 2, 1368);
+    ctx.fillText(copy.cardCaption || '把这张贺卡发给树主 · 树主在《树下》里上传图片就能拆开', W / 2, 1368);
     ctx.restore();
     return c;
   }
@@ -725,73 +755,80 @@
   function makeInvitePoster(data) {
     data = data || {};
     var pal = resolvePalette(data);
+    var theme = resolveTheme(data);
+    var copy = (theme && theme.copy) || {};
     var c = canvas(), ctx = c.getContext('2d');
     drawScene(ctx, data.url || 'invite', pal);
-    drawHeader(ctx, '一封只属于你的信', pal);
+    drawHeader(ctx, copy.invitePosterHeader || '一封只属于你的信', pal, copy);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.text;
-    var title = '给 @' + data.ownerName + ' 的树';
+    var title = (copy.inviteTitlePrefix || '给 @') + data.ownerName + (copy.inviteTitleSuffix || ' 的树');
     fitText(ctx, title, 900, 60, SERIF, '700');
     ctx.fillText(title, W / 2, 172);
     ctx.fillStyle = pal.muted;
     ctx.font = '400 28px ' + SANS;
-    var sub = data.treeName ? ('「' + data.treeName + '」 · 挂一份祝福') : '挂一份祝福';
+    var inviteSub = copy.inviteSubtitle || '挂一份祝福';
+    var sub = data.treeName ? ('「' + data.treeName + '」 · ' + inviteSub) : inviteSub;
     fitText(ctx, sub, 860, 28, SANS, '400');
     ctx.fillText(sub, W / 2, 234);
     ctx.restore();
-    drawTreeSilhouette(ctx, 910, 720, 560, 0.10, pal);
+    if (theme && theme.id === 'newyear') drawLanternMotif(ctx, 910, 780, 560, 0.10, pal);
+    else drawTreeSilhouette(ctx, 910, 720, 560, 0.10, pal);
     drawQrPanel(ctx, data.url, 140, 300, 800, null, pal);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.text;
     ctx.font = '500 34px ' + SERIF;
-    ctx.fillText('扫一扫，写一封只属于你的信', W / 2, 1176);
+    ctx.fillText(copy.invitePosterCta || '扫一扫，写一封只属于你的信', W / 2, 1176);
     ctx.fillStyle = pal.muted;
     ctx.font = '400 23px ' + SANS;
-    ctx.fillText('不用注册，不用下载；写下的字不会上传到任何服务器。', W / 2, 1224);
+    ctx.fillText(copy.invitePosterNote || '不用注册，不用下载；写下的字不会上传到任何服务器。', W / 2, 1224);
     ctx.fillStyle = pal.gold;
     ctx.font = '400 21px ' + SANS;
     ctx.fillText(data.sourceLabel || '', W / 2, 1284);
     ctx.restore();
-    drawFooter(ctx, '密文只有树主能拆开 · 树下', pal);
+    drawFooter(ctx, '密文只有' + (copy.ownerWord || '树主') + '能拆开 · ' + (copy.brand || '树下'), pal);
     return c;
   }
 
   function makePromoPoster(data) {
     data = data || {};
     var pal = resolvePalette(data);
+    var theme = resolveTheme(data);
+    var copy = (theme && theme.copy) || {};
     var c = canvas(), ctx = c.getContext('2d');
     drawScene(ctx, data.url || 'promo', pal);
-    drawHeader(ctx, '一棵只属于你的树', pal);
+    drawHeader(ctx, copy.promoHeader || '一棵只属于你的树', pal, copy);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.text;
     ctx.font = '700 92px ' + SERIF;
-    ctx.fillText('树 下', W / 2, 180);
+    ctx.fillText(copy.promoTitle || '树 下', W / 2, 180);
     ctx.fillStyle = pal.gold;
     ctx.font = '400 28px ' + SANS;
-    ctx.fillText('S H U X I A  ·  把祝福挂上树', W / 2, 252);
+    ctx.fillText(copy.promoSubtitle || 'S H U X I A  ·  把祝福挂上树', W / 2, 252);
     ctx.fillStyle = pal.muted;
     ctx.font = '400 25px ' + SANS;
-    ctx.fillText('朋友写下祝福，封进一张贺卡；你把它挂到自己的树上。', W / 2, 304);
+    ctx.fillText(copy.promoLead || '朋友写下祝福，封进一张贺卡；你把它挂到自己的树上。', W / 2, 304);
     ctx.restore();
-    drawTreeSilhouette(ctx, 880, 760, 600, 0.10, pal);
+    if (theme && theme.id === 'newyear') drawLanternMotif(ctx, 880, 800, 600, 0.10, pal);
+    else drawTreeSilhouette(ctx, 880, 760, 600, 0.10, pal);
     drawQrPanel(ctx, data.url, 140, 350, 800, null, pal);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.text;
     ctx.font = '500 34px ' + SERIF;
-    ctx.fillText('扫码，种下你的第一棵树', W / 2, 1222);
+    ctx.fillText(copy.promoQrCta || '扫码，种下你的第一棵树', W / 2, 1222);
     ctx.fillStyle = pal.muted;
     ctx.font = '400 23px ' + SANS;
-    ctx.fillText('无账号 · 无服务器 · 没有公开广场', W / 2, 1272);
+    ctx.fillText(copy.promoTagline || '无账号 · 无服务器 · 没有公开广场', W / 2, 1272);
     ctx.restore();
-    drawFooter(ctx, '所有数据只存在你的浏览器里 · 请先备份你的树', pal);
+    drawFooter(ctx, copy.promoFooter || '所有数据只存在你的浏览器里 · 请先备份你的树', pal);
     return c;
   }
 

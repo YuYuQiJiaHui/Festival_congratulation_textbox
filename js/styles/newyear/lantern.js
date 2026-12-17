@@ -1,0 +1,218 @@
+/*!
+ * 灯河 / 千灯阵 stage
+ * Copyright (C) 2026 树下 contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * A perspective lantern array: five receding rows, visible cables, suspended
+ * strings, glow pools and atmospheric haze. Nearer lanterns are larger,
+ * sharper and brighter; far ones shrink and fade toward the vanishing point.
+ * No emoji, no remote assets.
+ */
+(function (root) {
+  'use strict';
+  var Core = root.ShuxiaCore;
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  var SKINS = {
+    lantern: { a: '#ffbe74', b: '#c3442d', cap: '#f0ca84', glow: 'rgba(255, 168, 82, 0.55)', line: 'rgba(101, 30, 20, 0.45)' },
+    sky: { a: '#ffe2a4', b: '#d98e45', cap: '#f5dcab', glow: 'rgba(255, 214, 140, 0.52)', line: 'rgba(117, 70, 27, 0.38)' },
+    star: { a: '#ffe7a8', b: '#d7a04d', cap: '#f6dfab', glow: 'rgba(255, 220, 150, 0.50)', line: 'rgba(109, 76, 30, 0.36)' },
+    moon: { a: '#e8f1ff', b: '#8fa7cb', cap: '#dbe5f4', glow: 'rgba(190, 215, 255, 0.46)', line: 'rgba(45, 62, 92, 0.36)' },
+    snowflake: { a: '#d6f6f4', b: '#6fa9ad', cap: '#d9efed', glow: 'rgba(180, 239, 236, 0.42)', line: 'rgba(35, 76, 82, 0.36)' }
+  };
+
+  function allowedOrnaments(theme) {
+    var ids = (theme && Array.isArray(theme.ornaments) ? theme.ornaments : []).filter(function (id) { return !!SKINS[id]; });
+    return ids.length ? ids : ['lantern', 'sky', 'star'];
+  }
+
+  function skinFor(item, theme) {
+    var allowed = allowedOrnaments(theme);
+    var id = item && item.ornament;
+    if (allowed.indexOf(id) === -1) id = allowed[0];
+    return { id: id, skin: SKINS[id] || SKINS.lantern };
+  }
+
+  /**
+   * Build the perspective field. depth 0 = far horizon, 1 = foreground.
+   * Each row is a hanging cable running across the scene; lantern x positions
+   * are compressed by `spread` so all rows converge toward the same vanishing
+   * point around (200, 170).
+   */
+  function buildSlots() {
+    var rows = [
+      { depth: 0.10, n: 5, y: 206, spread: 58, phase: 0.00 },
+      { depth: 0.29, n: 5, y: 246, spread: 108, phase: 0.10 },
+      { depth: 0.50, n: 5, y: 304, spread: 168, phase: 0.03 },
+      { depth: 0.73, n: 4, y: 378, spread: 232, phase: 0.08 },
+      { depth: 0.96, n: 4, y: 452, spread: 292, phase: 0.02 }
+    ];
+    var slots = [];
+    rows.forEach(function (row, ri) {
+      for (var j = 0; j < row.n; j++) {
+        var u = row.n === 1 ? 0 : (j / (row.n - 1)) - 0.5;
+        var jitter = Math.sin((j + 1) * 12.7 + ri * 5.3) * (3 + row.depth * 5);
+        var x = 200 + u * row.spread + jitter;
+        var y = row.y + Math.cos((j + 2) * 8.1 + ri) * (2 + row.depth * 7);
+        // small perspective sway: outer, nearer lanterns hang a little lower
+        y += Math.abs(u) * (4 + row.depth * 12);
+        var scale = 0.28 + row.depth * 1.0;
+        var width = 7.0 + row.depth * 10.5;
+        slots.push({
+          row: ri, col: j, depth: row.depth, x: x, y: y, scale: scale, width: width,
+          cableY: row.y - 34 - row.depth * 28,
+          sway: (j % 2 ? 1 : -1) * (1.2 + row.depth * 2.4)
+        });
+      }
+    });
+    return slots;
+  }
+
+  var SLOTS = buildSlots();
+  // Items attach only to mid/near rows, so they remain comfortable to tap.
+  var ITEM_SLOTS = SLOTS.filter(function (s) { return s.depth >= 0.29; }).sort(function (a, b) {
+    // Spread early letters across rows rather than stacking them along one cable.
+    var sa = Math.abs(a.x - 200) * 0.7 + Math.abs(a.y - 336) * 0.45;
+    var sb = Math.abs(b.x - 200) * 0.7 + Math.abs(b.y - 336) * 0.45;
+    return sa - sb;
+  });
+
+  function lanternSvg(skin, extra) {
+    return '<svg class="lantern-art" viewBox="0 0 72 100" aria-hidden="true">' +
+      '<line x1="36" y1="0" x2="36" y2="17" stroke="rgba(242,196,123,0.55)" stroke-width="1.4"/>' +
+      '<ellipse cx="36" cy="52" rx="31" ry="34" fill="' + skin.glow + '" opacity="0.55" style="filter:blur(3px)"/>' +
+      '<rect x="26" y="15" width="20" height="5" rx="1.8" fill="' + skin.cap + '"/>' +
+      '<ellipse cx="36" cy="52" rx="26" ry="30" fill="' + skin.b + '"/>' +
+      '<ellipse cx="32" cy="46" rx="21" ry="25" fill="' + skin.a + '" opacity="0.84"/>' +
+      '<g fill="none" stroke="' + skin.line + '" stroke-width="1.15" opacity="0.72">' +
+        '<ellipse cx="36" cy="52" rx="26" ry="30"/>' +
+        '<path d="M22 27Q26 52 22 77M30 23Q35 52 30 81M42 23Q37 52 42 81M50 27Q46 52 50 77"/>' +
+      '</g>' +
+      '<path d="M27 51l9-10 9 10-9 10z" fill="rgba(255,244,206,0.72)"/>' +
+      '<path d="M36 46l2.9 6 6.3.6-4.8 4.2 1.4 6.2L36 59.8 30.2 63l1.4-6.2-4.8-4.2 6.3-.6z" fill="rgba(255,246,214,0.88)"/>' +
+      '<rect x="28" y="80" width="16" height="4" rx="1.5" fill="' + skin.cap + '"/>' +
+      '<path d="M36 84v10M32 94Q36 101 40 94" fill="none" stroke="' + skin.cap + '" stroke-width="1.4" stroke-linecap="round"/>' +
+      (extra || '') + '</svg>';
+  }
+
+  function cableLayer() {
+    var paths = [];
+    var rows = {};
+    SLOTS.forEach(function (s) {
+      if (!rows[s.row]) rows[s.row] = s;
+    });
+    Object.keys(rows).forEach(function (key) {
+      var s = rows[Number(key)];
+      var half = 0.5 * (64 + s.depth * 330);
+      var x1 = 200 - half, x2 = 200 + half;
+      var sag = 8 + s.depth * 18;
+      var cy = s.cableY;
+      paths.push('<path class="lantern-cable" d="M' + x1.toFixed(1) + ' ' + cy.toFixed(1) + ' Q200 ' + (cy + sag * 2).toFixed(1) + ' ' + x2.toFixed(1) + ' ' + cy.toFixed(1) + '"/>');
+      // Fine suspension threads from cable to each lantern cap.
+      for (var i = 0; i < 5; i++) {
+        var u = s.depth === 0.73 || s.depth === 0.96 ? (i < 4 ? i / 3 - 0.5 : null) : i / 4 - 0.5;
+        if (u == null) continue;
+        var sx = 200 + u * (64 + s.depth * 330);
+        var sy = cy + sag * 1.1;
+        paths.push('<path class="lantern-thread" d="M' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ' V' + (s.y - 14 - s.depth * 24).toFixed(1) + '"/>');
+      }
+    });
+    // Tiny distant lamps at the vanishing point and glowing reflections below.
+    var far = [];
+    for (var i = 0; i < 14; i++) {
+      var fx = 172 + (i * 37 % 56);
+      var fy = 166 + (i * 13 % 28);
+      far.push('<circle class="lantern-far-dot" cx="' + fx + '" cy="' + fy + '" r="' + (0.7 + (i % 3) * 0.45).toFixed(1) + '"/>');
+    }
+    return '<svg class="lantern-structure" viewBox="0 0 400 520" preserveAspectRatio="none" aria-hidden="true">' +
+      '<defs><radialGradient id="lanternHorizon" cx="0.5" cy="0.5" r="0.5">' +
+        '<stop offset="0" stop-color="#ffd48f" stop-opacity="0.34"/>' +
+        '<stop offset="0.45" stop-color="#e49d54" stop-opacity="0.12"/>' +
+        '<stop offset="1" stop-color="#e49d54" stop-opacity="0"/>' +
+      '</radialGradient></defs>' +
+      '<ellipse cx="200" cy="196" rx="104" ry="54" fill="url(#lanternHorizon)"/>' +
+      '<rect x="0" y="0" width="400" height="520" fill="none"/>' +
+      '<g>' + paths.join('') + '</g>' +
+      '<g>' + far.join('') + '</g>' +
+      '</svg>';
+  }
+
+  function render(items, theme) {
+    items = Array.isArray(items) ? items : [];
+    var occupied = {};
+    for (var i = 0; i < items.length; i++) {
+      var slot = ITEM_SLOTS[i % ITEM_SLOTS.length];
+      var cycle = Math.floor(i / ITEM_SLOTS.length);
+      var dx = cycle ? ((cycle % 2 ? 1 : -1) * Math.min(24, 8 * cycle)) : 0;
+      var entry = {
+        index: i,
+        item: items[i],
+        slot: slot,
+        x: Math.max(24, Math.min(376, slot.x + dx)),
+        y: Math.max(190, Math.min(474, slot.y + (cycle ? Math.min(10, 4 * cycle) : 0)))
+      };
+      if (!occupied[slot.row + ':' + slot.col]) occupied[slot.row + ':' + slot.col] = entry;
+      else {
+        // If there are more items than slots, nudge extras slightly so they do not fully overlap.
+        var k = cycle;
+        entry.x = Math.max(24, Math.min(376, slot.x + ((k % 2 ? 1 : -1) * (k * 7))));
+        entry.y = Math.max(190, Math.min(474, slot.y - (k * 6)));
+      }
+      items[i].__lanternEntry = entry;
+    }
+    var pieceHtml = [];
+    // Decorative lanterns for every unoccupied slot, sorted far -> near.
+    SLOTS.forEach(function (s) {
+      var key = s.row + ':' + s.col;
+      if (occupied[key]) return;
+      var skin = SKINS[s.row === 0 ? 'star' : (s.row % 2 ? 'lantern' : 'sky')];
+      pieceHtml.push({
+        depth: s.depth,
+        html: '<span class="lantern-item lantern-deco depth-' + depthClass(s.depth) + '" aria-hidden="true" ' +
+          'style="--x:' + (s.x / 4).toFixed(2) + '%;--y:' + (s.y / 5.2).toFixed(2) + '%;--w:' + s.width.toFixed(1) + '%;--s:' + s.scale.toFixed(2) + ';--sway:' + s.sway.toFixed(2) + 'px">' +
+          lanternSvg(skin) + '</span>'
+      });
+    });
+    items.forEach(function (item) {
+      var e = item.__lanternEntry;
+      delete item.__lanternEntry;
+      var skin = skinFor(item, theme);
+      var s = e.slot;
+      var name = item.name || '匿名朋友';
+      var label = item.sealed ? '一盏还封着的灯，来自 ' + name + '，点击查看' : name + ' 的灯，点击拆开';
+      var w = s.width + Math.min(1.5, (e.x - s.x) * 0.02);
+      pieceHtml.push({
+        depth: s.depth + 0.01,
+        html: '<button type="button" class="lantern-item lantern-trigger orn-' + skin.id + (item.sealed ? ' is-sealed' : '') + ' depth-' + depthClass(s.depth) + '" ' +
+          'style="--x:' + (e.x / 4).toFixed(2) + '%;--y:' + (e.y / 5.2).toFixed(2) + '%;--w:' + w.toFixed(1) + '%;--s:' + s.scale.toFixed(2) + ';--sway:' + s.sway.toFixed(2) + 'px" ' +
+          'data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" aria-label="' + esc(label) + '">' +
+          lanternSvg(skin.skin) + '</button>'
+      });
+    });
+    pieceHtml.sort(function (a, b) { return a.depth - b.depth; });
+    return '<div class="lantern-stage">' +
+      '<div class="lantern-veil" aria-hidden="true"></div>' +
+      cableLayer() +
+      '<div class="lantern-field">' + pieceHtml.map(function (p) { return p.html; }).join('') + '</div>' +
+      '<div class="lantern-fog" aria-hidden="true"></div>' +
+      '</div>';
+  }
+
+  function depthClass(depth) {
+    if (depth < 0.2) return 'far';
+    if (depth < 0.6) return 'mid';
+    return 'near';
+  }
+
+  root.ShuxiaStages.register('lantern', render);
+  root.ShuxiaLanternStage = {
+    skins: SKINS,
+    slots: SLOTS,
+    render: render
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

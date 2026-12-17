@@ -1,0 +1,8 @@
+/* 树下 · animations styles
+ * GPL-3.0-or-later. No external fonts, images or network resources.
+ */
+@keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes starPulse { from { filter: drop-shadow(0 0 4px rgba(231, 200, 143, 0.3)); } to { filter: drop-shadow(0 0 16px rgba(246, 223, 178, 0.8)); } }
+@keyframes twinkle { from { opacity: 0.35; } to { opacity: 1; } }

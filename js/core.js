@@ -31,7 +31,9 @@
     { id: 'envelope', label: '信封' },
     { id: 'snowflake', label: '雪片' },
     { id: 'pinecone', label: '松果' },
-    { id: 'moon', label: '月亮' }
+    { id: 'moon', label: '月亮' },
+    { id: 'lantern', label: '红灯笼' },
+    { id: 'sky', label: '孔明灯' }
   ];
   var ORNAMENT_IDS = ORNAMENTS.map(function (o) { return o.id; });
 
@@ -134,6 +136,10 @@
     var id = String(value == null ? '' : value).trim().toLowerCase();
     return THEME_ID_PATTERN.test(id) ? id : DEFAULT_THEME_ID;
   }
+  function normalizeStyleId(value) {
+    var id = String(value == null ? '' : value).trim().toLowerCase();
+    return id && THEME_ID_PATTERN.test(id) ? id : '';
+  }
   function validateMessageInput(input) {
     var senderName = normalizeName(input && input.senderName);
     var text = String((input && input.text) == null ? '' : input.text).replace(/\r\n?/g, '\n').trim();
@@ -225,7 +231,8 @@
       p: tree.plantedAt,
       r: tree.revealAt,
       tn: tree.treeName || '',
-      th: normalizeThemeId(tree.themeId)
+      th: normalizeThemeId(tree.themeId),
+      st: normalizeStyleId(tree.styleId)
     };
     return b64urlEncode(utf8(JSON.stringify(payload)));
   }
@@ -252,7 +259,8 @@
     return {
       v: 1, id: treeId, publicKey: obj.pk, ownerName: ownerName, treeName: treeName,
       plantedAt: obj.p, revealAt: obj.r, sourceCode: sourceCode,
-      themeId: normalizeThemeId(typeof obj.th === 'string' ? obj.th : '')
+      themeId: normalizeThemeId(typeof obj.th === 'string' ? obj.th : ''),
+      styleId: normalizeStyleId(typeof obj.st === 'string' ? obj.st : '')
     };
   }
 
@@ -436,6 +444,7 @@
     normalizeName: normalizeName,
     normalizeTreeName: normalizeTreeName,
     normalizeThemeId: normalizeThemeId,
+    normalizeStyleId: normalizeStyleId,
     validateMessageInput: validateMessageInput,
     isOrnament: isOrnament,
     ornamentLabel: ornamentLabel,

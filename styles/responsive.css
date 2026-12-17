@@ -1,0 +1,66 @@
+/* 树下 · responsive rules styles
+ * GPL-3.0-or-later. No external fonts, images or network resources.
+ */
+@media (max-width: 920px) {
+  .hero { grid-template-columns: minmax(0, 1fr); padding: 30px 26px; }
+  .hero-art { order: 2; }
+  .hero-copy { order: 1; }
+  .hero-garland { top: -22px; width: min(82%, 560px); }
+  .hero-wreath { width: clamp(88px, 14vw, 140px); left: -28px; top: -34px; }
+  .hero-gifts { width: clamp(140px, 26vw, 230px); }
+  .scene-cabin { right: 5%; width: clamp(170px, 28vw, 310px); }
+  .scene-pines-left { width: clamp(110px, 20vw, 220px); }
+  .scene-pines-right { width: clamp(130px, 24vw, 260px); }
+  .scene-gifts-right { display: none; }
+  .tree-layout, .invite-stage, .compose-layout, .card-result, .share-grid { grid-template-columns: minmax(0, 1fr); }
+  .tree-layout .tree-panel { order: 1; }
+  .tree-side { order: 2; }
+  .invite-art { order: 0; }
+  .compose-art { position: static; }
+  .compose-art .tree-stage { width: min(100%, 260px); }
+  .how-grid { grid-template-columns: minmax(0, 1fr); }
+  .hero h1 { font-size: clamp(38px, 8.4vw, 58px); }
+  .modal-panel { padding: 22px; }
+}
+@media (max-width: 600px) {
+  .scene-moon { right: 6%; top: 6%; width: 58px; }
+  .scene-hills { opacity: 0.85; }
+  .scene-pines-left { width: 100px; bottom: 6%; }
+  .scene-pines-right { width: 118px; bottom: 9%; }
+  .scene-cabin { right: 3%; bottom: 12%; width: 150px; }
+  .scene-snowfield { opacity: 0.9; }
+  .scene-gifts-left { left: 3%; bottom: 5%; width: 88px; }
+  .scene-gifts-right { display: none; }
+  .hero-garland { width: 88%; top: -18px; }
+  .hero-wreath { width: 86px; top: -28px; left: -16px; }
+  .hero-gifts { width: 168px; right: -14px; bottom: -10px; }
+  .hero-scene h1, .hero-scene .lead { text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35); }
+  .btn-scene { min-height: 42px; }
+  .header-inner { padding: 11px 14px; gap: 8px; flex-wrap: wrap; }
+  .brand-mark { width: 28px; height: 28px; }
+  .brand-cn { font-size: 20px; }
+  .site-nav { gap: 0; }
+  .nav-link { padding: 5px 7px; font-size: 12px; min-height: 30px; }
+  .app { padding: 24px 14px 62px; }
+  .hero { padding: 26px 20px; border-radius: 26px; }
+  .hero h1 { font-size: clamp(36px, 11vw, 50px); }
+  .hero-art .tree-stage { width: min(100%, 300px); }
+  .panel, .compose-form, .result-side, .invite-stage { padding: 20px; }
+  .invite-stage { border-radius: 26px; gap: 16px; }
+  .invite-art .tree-stage { width: min(100%, 250px); }
+  .tree-panel { padding: 18px 10px 10px; }
+  .section-head h2 { font-size: 23px; }
+  .tree-card { padding: 17px; }
+  .modal-root { padding: 10px; }
+  .modal-panel { padding: 19px 16px; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); border-radius: 22px; }
+  .modal-head h2 { font-size: 23px; }
+  .outbox-card { padding: 16px; gap: 11px; }
+  .outbox-card .letter-orn { width: 30px; height: 30px; flex-basis: 30px; }
+  .site-footer { padding: 18px 14px; }
+  .letter-quote { font-size: 17px; padding: 16px; }
+  .button-row .btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  #snow { opacity: 0.55; }
+}

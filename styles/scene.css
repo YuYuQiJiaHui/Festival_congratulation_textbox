@@ -1,0 +1,65 @@
+/* 树下 · theme scene and hero decorations styles
+ * GPL-3.0-or-later. No external fonts, images or network resources.
+ */
+/* Theme scene: local SVG layers + hero decorations */
+.scene-bg {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background: linear-gradient(180deg, var(--scene-top, #10261b) 0%, var(--scene-mid, #08150f) 52%, var(--scene-bottom, #020705) 100%);
+}
+.scene-bg .scene-sky {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 72% 42% at 72% 12%, var(--scene-glow, rgba(231, 200, 143, 0.16)), transparent 68%),
+    linear-gradient(180deg, rgba(12, 31, 22, 0.15), transparent 42%, rgba(2, 7, 5, 0.45));
+}
+.scene-bg .scene-asset { position: absolute; display: block; max-width: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.scene-moon {
+  right: 8%; top: 8%; width: clamp(70px, 9vw, 150px); aspect-ratio: 1; border-radius: 50%; z-index: 0;
+  background: radial-gradient(circle at 40% 36%, #fbf2df 0%, #f0d9a8 42%, rgba(231, 200, 143, 0.22) 60%, transparent 72%);
+  filter: drop-shadow(0 0 30px rgba(231, 200, 143, 0.22)); opacity: 0.78;
+}
+.scene-hills { left: 0; bottom: 0; width: 100%; height: auto; z-index: 1; opacity: 0.9; }
+.scene-pines { bottom: 4%; height: auto; z-index: 2; opacity: 0.86; filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.28)); }
+.scene-pines-left { left: 0; width: clamp(130px, 17vw, 280px); }
+.scene-pines-right { right: 0; width: clamp(160px, 21vw, 340px); transform: scaleX(-1); transform-origin: center bottom; bottom: 7%; opacity: 0.8; }
+.scene-cabin { right: 10%; bottom: 10%; width: clamp(190px, 25vw, 410px); height: auto; z-index: 3; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.34)); }
+.scene-snowfield { left: 0; bottom: 0; width: 100%; height: auto; z-index: 4; opacity: 0.95; }
+.scene-gifts { bottom: 4%; height: auto; z-index: 5; opacity: 0.62; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.24)); }
+.scene-gifts-left { left: 5%; width: clamp(96px, 11vw, 176px); }
+.scene-gifts-right { right: 27%; bottom: 5%; width: clamp(82px, 9.5vw, 152px); }
+.scene-vignette {
+  position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  background:
+    radial-gradient(ellipse 86% 66% at 50% 42%, transparent 32%, rgba(2, 7, 5, 0.52) 100%),
+    linear-gradient(180deg, rgba(3, 9, 6, 0.08), transparent 38%, rgba(2, 7, 5, 0.42));
+}
+
+.hero-scene {
+  background: transparent; border-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.hero-scene::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(3, 9, 6, 0.12), rgba(3, 9, 6, 0.32));
+}
+.hero-deco { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.hero-deco-asset { position: absolute; display: block; height: auto; max-width: none; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.hero-garland { top: -30px; left: 50%; width: min(68%, 680px); transform: translateX(-50%); opacity: 0.84; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.25)); }
+.hero-wreath { left: -48px; top: -46px; width: clamp(104px, 13vw, 186px); transform: rotate(-8deg); opacity: 0.9; }
+.hero-gifts { right: -6px; bottom: -10px; width: clamp(140px, 20vw, 260px); opacity: 0.94; }
+.hero-scene h1, .hero-scene .lead, .section-head h2, .section-head span { text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5); }
+
+.btn-icon { width: 17px; height: 17px; flex: 0 0 17px; display: block; }
+.btn-scene {
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.btn-primary.btn-scene {
+  color: #1d170e; border-color: rgba(255, 255, 255, 0.26);
+  background: linear-gradient(135deg, var(--gold-hot, #f7e2b8), var(--gold, #e7c88f) 56%, #c69f67);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.btn-ghost.btn-scene {
+  color: var(--text); background: rgba(5, 14, 10, 0.28); border-color: var(--line-strong);
+}
+.btn-ghost.btn-scene:hover { background: rgba(231, 200, 143, 0.13); border-color: var(--gold); }

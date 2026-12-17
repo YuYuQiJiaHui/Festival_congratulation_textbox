@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 300" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111d35" stop-opacity="0.75"/>
+      <stop offset="0.4" stop-color="#0a1426" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#03060f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0" r="0.7">
+      <stop offset="0" stop-color="#f2c47b" stop-opacity="0.38"/>
+      <stop offset="0.5" stop-color="#d99a58" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#f2c47b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="300" fill="url(#water)"/>
+  <ellipse cx="800" cy="18" rx="520" ry="80" fill="url(#glow)"/>
+  <g fill="none" stroke="#f2c47b" stroke-linecap="round" opacity="0.55">
+    <path d="M720 38 H880" stroke-width="3"/>
+    <path d="M700 58 H900" stroke-width="2.4" opacity="0.8"/>
+    <path d="M680 82 H920" stroke-width="2"/>
+    <path d="M654 112 H946" stroke-width="1.7" opacity="0.72"/>
+    <path d="M630 148 H970" stroke-width="1.4" opacity="0.58"/>
+    <path d="M600 188 H1000" stroke-width="1.2" opacity="0.45"/>
+    <path d="M574 232 H1026" stroke-width="1" opacity="0.32"/>
+  </g>
+  <g opacity="0.28" stroke="#9fc4d8" stroke-width="1.2" stroke-linecap="round">
+    <path d="M180 100 H380"/><path d="M1120 86 H1370"/><path d="M90 190 H330"/><path d="M1210 168 H1510"/>
+  </g>
+  <g fill="#f2c47b" opacity="0.55">
+    <circle cx="724" cy="40" r="3"/><circle cx="876" cy="42" r="2.6"/><circle cx="706" cy="62" r="2.2"/>
+    <circle cx="910" cy="96" r="2.2"/><circle cx="684" cy="124" r="1.8"/><circle cx="928" cy="132" r="1.6"/>
+  </g>
+</svg>
