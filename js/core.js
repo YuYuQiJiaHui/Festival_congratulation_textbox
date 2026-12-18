@@ -33,7 +33,9 @@
     { id: 'pinecone', label: '松果' },
     { id: 'moon', label: '月亮' },
     { id: 'lantern', label: '红灯笼' },
-    { id: 'sky', label: '孔明灯' }
+    { id: 'sky', label: '孔明灯' },
+    { id: 'flower', label: '小花' },
+    { id: 'leaf', label: '枫叶' }
   ];
   var ORNAMENT_IDS = ORNAMENTS.map(function (o) { return o.id; });
 
@@ -415,6 +417,7 @@
     var base = new Date(typeof now === 'number' ? now : Date.now());
     var y = base.getFullYear();
     var src = (rule && typeof rule === 'object') ? rule : {};
+    if (src.immediate === true) return base.getTime();
     var month = Number(src.month), day = Number(src.day);
     var hour = Number(src.hour), minute = Number(src.minute);
     if (!Number.isInteger(month) || month < 1 || month > 12) month = 12;

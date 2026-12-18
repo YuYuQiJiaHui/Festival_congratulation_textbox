@@ -37,8 +37,9 @@
     return ID_PATTERN.test(id) ? id : DEFAULT_ID;
   }
   function normalizeRevealRule(rule) {
-    var out = { month: 12, day: 25, hour: 0, minute: 0 };
+    var out = { immediate: false, month: 12, day: 25, hour: 0, minute: 0 };
     if (!isObj(rule)) return out;
+    out.immediate = rule.immediate === true;
     var month = Number(rule.month), day = Number(rule.day);
     var hour = Number(rule.hour), minute = Number(rule.minute);
     if (Number.isInteger(month) && month >= 1 && month <= 12) out.month = month;

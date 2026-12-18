@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" role="img" aria-label="秋日山丘">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff5e3"/>
+      <stop offset=".52" stop-color="#f7e4c8"/>
+      <stop offset="1" stop-color="#e8cca6"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffe3b0" stop-opacity=".95"/>
+      <stop offset=".52" stop-color="#f2bd7b" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#f2bd7b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e5b980"/>
+      <stop offset="1" stop-color="#cf9662"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c58a59"/>
+      <stop offset="1" stop-color="#a96d48"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#sky)"/>
+  <circle cx="456" cy="164" r="150" fill="url(#sun)"/>
+  <circle cx="456" cy="164" r="52" fill="#ffe5b9" opacity=".58"/>
+  <path d="M0 492 Q120 420 256 468 T600 434 L600 750 L0 750Z" fill="url(#hill1)" opacity=".70"/>
+  <path d="M0 574 Q154 500 292 548 T600 514 L600 750 L0 750Z" fill="url(#hill2)" opacity=".78"/>
+  <path d="M0 660 Q172 604 326 640 T600 610 L600 750 L0 750Z" fill="#805136" opacity=".34"/>
+  <g fill="#c55d35" opacity=".72">
+    <path d="M92 214 q22 -26 38 -8 q-10 10 -12 28 q-14 -8 -26 -20z"/>
+    <path d="M512 318 q18 -22 32 -6 q-10 8 -11 23 q-12 -6 -21 -17z"/>
+    <path d="M148 372 q14 -18 26 -5 q-8 7 -8 19 q-10 -5 -18 -14z"/>
+    <path d="M430 446 q16 -20 28 -6 q-8 7 -9 20 q-10 -5 -19 -14z"/>
+  </g>
+  <g fill="#e0a14f" opacity=".65">
+    <circle cx="188" cy="302" r="5"/><circle cx="360" cy="190" r="4"/><circle cx="546" cy="410" r="5"/>
+    <circle cx="280" cy="338" r="3"/><circle cx="86" cy="438" r="4"/><circle cx="494" cy="480" r="3"/>
+  </g>
+  <g fill="none" stroke="#8c5b3b" stroke-width="3" stroke-linecap="round" opacity=".38">
+    <path d="M56 692 q8 -40 2 -76 M68 678 q13 -22 26 -32"/>
+    <path d="M520 692 q-7 -44 0 -80 M514 674 q-15 -22 -28 -30"/>
+  </g>
+</svg>

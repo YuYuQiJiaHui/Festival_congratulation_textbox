@@ -76,6 +76,8 @@
     var icons = {
       tree: '<path d="M12 2 15 7h-2l3.5 6H14l3 6h-4v3h-2v-3H7l3-6H7.5L11 7H9l3-5z" fill="currentColor"/>',
       lantern: '<path d="M9 3h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M10 6h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 10c0-1.7 1.8-3 4-3s4 1.3 4 3v5c0 1.7-1.8 3-4 3s-4-1.3-4-3v-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 7v11M9.6 9.3c1.5.5 3.3.5 4.8 0M9.6 15.7c1.5-.5 3.3-.5 4.8 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
+      flower: '<path d="M12 12c-1.2-2.8-.9-5.4 0-7.5 1 2.1 1.2 4.7 0 7.5zm0 0c2.8-1.2 5.4-.9 7.5 0-2.1 1-4.7 1.2-7.5 0zm0 0c2.8 1.2 4.9 3 6 5-2.6-.4-4.8-1.8-6-5zm0 0c1.2 2.8.9 5.4 0 7.5-1-2.1-1.2-4.7 0-7.5zm0 0c-2.8 1.2-5.4.9-7.5 0 2.1-1 4.7-1.2 7.5 0zm0 0c-2.8-1.2-4.9-3-6-5 2.6.4 4.8 1.8 6 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/>',
+      leaf: '<path d="M19.5 4.5C11 4 5 7.8 5 14.2c0 2.4 1.6 4.3 4 4.3 6.2 0 10.2-6.2 10.5-14z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5.5 18.5C8.8 13.7 12.6 10.3 17 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
       book: '<path d="M4 5.5c2.6-.8 5.3-.3 8 1.3 2.7-1.6 5.4-2.1 8-1.3v12c-2.6-.8-5.3-.3-8 1.3-2.7-1.6-5.4-2.1-8-1.3v-12Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.8v12" fill="none" stroke="currentColor" stroke-width="1.5"/>',
       letter: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
     };
@@ -85,7 +87,9 @@
   function brandMarkSvg(name) {
     var marks = {
       tree: '<path d="M20 4l7 11h-4l6 10h-5l7 11H9l7-11h-5l6-10h-4L20 4z" fill="#e7c88f"/><rect x="18" y="36" width="4" height="4" rx="1" fill="#8fbf9f"/>',
-      lantern: '<path d="M20 4v6" fill="none" stroke="#f2c47b" stroke-width="1.8" stroke-linecap="round"/><rect x="14" y="9" width="12" height="3" rx="1" fill="#f2c47b"/><ellipse cx="20" cy="23" rx="10" ry="11" fill="#d06555"/><ellipse cx="20" cy="23" rx="6.5" ry="8" fill="#ffcf8a" opacity="0.9"/><path d="M20 16l2.2 4.4 4.8.6-3.5 3.2 1 4.8-4.5-2.6-4.5 2.6 1-4.8-3.5-3.2 4.8-.6z" fill="#fff3d2"/><rect x="15" y="34" width="10" height="2.6" rx="1" fill="#f2c47b"/><path d="M18 37v2.6M22 37v2.6" fill="none" stroke="#f2c47b" stroke-width="1.4" stroke-linecap="round"/>'
+      lantern: '<path d="M20 4v6" fill="none" stroke="#f2c47b" stroke-width="1.8" stroke-linecap="round"/><rect x="14" y="9" width="12" height="3" rx="1" fill="#f2c47b"/><ellipse cx="20" cy="23" rx="10" ry="11" fill="#d06555"/><ellipse cx="20" cy="23" rx="6.5" ry="8" fill="#ffcf8a" opacity="0.9"/><path d="M20 16l2.2 4.4 4.8.6-3.5 3.2 1 4.8-4.5-2.6-4.5 2.6 1-4.8-3.5-3.2 4.8-.6z" fill="#fff3d2"/><rect x="15" y="34" width="10" height="2.6" rx="1" fill="#f2c47b"/><path d="M18 37v2.6M22 37v2.6" fill="none" stroke="#f2c47b" stroke-width="1.4" stroke-linecap="round"/>',
+      flower: '<g transform="translate(20 22)"><g fill="#e8a4ad" stroke="#b86f78" stroke-width="1"><ellipse cx="0" cy="-9" rx="5" ry="8"/><ellipse cx="8.6" cy="-2.8" rx="5" ry="8" transform="rotate(72 8.6 -2.8)"/><ellipse cx="5.3" cy="7.3" rx="5" ry="8" transform="rotate(144 5.3 7.3)"/><ellipse cx="-5.3" cy="7.3" rx="5" ry="8" transform="rotate(216 -5.3 7.3)"/><ellipse cx="-8.6" cy="-2.8" rx="5" ry="8" transform="rotate(288 -8.6 -2.8)"/></g><circle cx="0" cy="0" r="3.8" fill="#e9c27e"/></g><path d="M20 37c0-9 0-13 0-17" fill="none" stroke="#7f9b79" stroke-width="1.6"/><path d="M20 31c-4-1-6-4-6-7 4 0 6 2 6 7z" fill="#8fae8b"/>',
+      leaf: '<path d="M20 38C19 25 10 10 6 12c-3 6 3 18 14 26z" fill="#c67e4f"/><path d="M14 17c3 7 6 13 6 19" fill="none" stroke="#864a33" stroke-width="1.4" stroke-linecap="round"/><path d="M35 9c-10 0-17 6-20 15 8 4 17 0 20-15z" fill="#d69652"/><path d="M20 21c5-3 9-6 12-10" fill="none" stroke="#9a5a32" stroke-width="1.2" stroke-linecap="round"/>'
     };
     return marks[name] || marks.tree;
   }
@@ -612,7 +616,7 @@
     });
     var counts = await Promise.all(trees.map(function (t) { return Store.getMessages(t.id).then(function (m) { return m.length; }); }));
     if (seq !== routeSeq) return;
-    document.title = (cp.brand || '树下') + ' · 把祝福挂上' + (cp.objectWord === '灯河' ? '灯火里' : '树');
+    document.title = cp.homeDocTitle || ((cp.brand || '树下') + ' · 把祝福挂上' + (cp.objectWord === '灯河' ? '灯火里' : '树'));
     var hasTrees = trees.length > 0;
     var primary = hasTrees
       ? '<a class="btn btn-primary btn-scene" href="#/tree/' + esc(trees[0].id) + '">' + iconSvg(objectIcon) + esc(cp.homeReturn || ('回到我的' + objectWord)) + '</a>'
@@ -744,12 +748,12 @@
               '<p class="eyebrow">' + esc(cp.ownerEyebrow || '你的树') + '</p>' +
               '<h1>' + esc(tree.treeName) + '</h1>' +
               '<p class="owner-line">@' + esc(tree.ownerName) + '</p>' +
-              '<p class="meta">来源码 ' + esc(tree.sourceCode) + ' · 种于 ' + esc(Core.formatLocalDateTime(tree.plantedAt)) +
+              '<p class="meta">' + esc(cp.sourceWord || '来源码') + ' ' + esc(tree.sourceCode) + ' · ' + esc(cp.plantedLabel || '种于') + ' ' + esc(Core.formatLocalDateTime(tree.plantedAt)) +
                 ' · 拆封 ' + esc(Core.formatLocalDateTime(tree.revealAt)) + '</p>' +
               countdownHtml(tree.revealAt) +
               '<p class="side-note">' + esc(cp.sideNote || ('邀请朋友打开链接，写下一封寄给你的信。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会挂到' + (cp.objectWord === '灯河' ? '灯阵' : '树上') + '。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或树名。')) + '</p>' +
               '<div class="button-col">' +
-                '<button class="btn btn-primary btn-scene" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '邀请朋友来' + esc(cp.objectWord === '灯河' ? '点灯' : '挂祝福') + '</button>' +
+                '<button class="btn btn-primary btn-scene" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + esc(cp.shareTitle || ('邀请朋友来' + (cp.objectWord === '灯河' ? '点灯' : '挂祝福'))) + '</button>' +
                 '<button class="btn btn-ghost btn-scene" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '导入朋友的回信</button>' +
               '</div>' +
               '<p class="side-warning">密钥只保存在这台设备的浏览器里。清除站点数据、换设备或换浏览器之前，请先备份；没有备份，' + esc(cp.objectWord || '树') + '和信都找不回来。</p>' +

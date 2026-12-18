@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" role="img" aria-label="春日草地">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset=".55" stop-color="#f4f1e2"/>
+      <stop offset="1" stop-color="#dfe9d6"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffe9bf" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#f8d7ae" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#f8d7ae" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9dbc0"/>
+      <stop offset="1" stop-color="#a9c2a0"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8c49e"/>
+      <stop offset="1" stop-color="#7f9d77"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#sky)"/>
+  <circle cx="452" cy="154" r="142" fill="url(#sun)"/>
+  <circle cx="452" cy="154" r="48" fill="#ffe7b8" opacity=".62"/>
+  <path d="M0 486 Q120 408 250 456 T600 422 L600 750 L0 750Z" fill="url(#hill1)" opacity=".72"/>
+  <path d="M0 560 Q145 486 288 534 T600 506 L600 750 L0 750Z" fill="url(#hill2)" opacity=".82"/>
+  <path d="M0 650 Q150 594 310 632 T600 606 L600 750 L0 750Z" fill="#6f8c68" opacity=".38"/>
+  <g fill="none" stroke="#6f8c68" stroke-width="3" stroke-linecap="round" opacity=".45">
+    <path d="M60 690 q8 -42 2 -78 M72 676 q14 -24 28 -34 M58 658 q-16 -16 -26 -22"/>
+    <path d="M505 690 q-7 -45 0 -82 M498 672 q-16 -22 -30 -30 M512 650 q17 -18 28 -22"/>
+    <path d="M290 716 q4 -30 0 -56 M298 704 q10 -18 20 -24 M286 694 q-11 -12 -18 -16"/>
+  </g>
+  <g fill="#f2bcc6" opacity=".8">
+    <circle cx="128" cy="606" r="6"/><circle cx="144" cy="592" r="4"/><circle cx="470" cy="624" r="5"/>
+    <circle cx="392" cy="588" r="4"/><circle cx="214" cy="660" r="5"/><circle cx="546" cy="572" r="4"/>
+  </g>
+  <g fill="#fffdf7" opacity=".85">
+    <circle cx="112" cy="626" r="4"/><circle cx="486" cy="648" r="4"/><circle cx="360" cy="620" r="3"/>
+    <circle cx="200" cy="690" r="3"/><circle cx="522" cy="594" r="3"/><circle cx="76" cy="574" r="3"/>
+  </g>
+</svg>

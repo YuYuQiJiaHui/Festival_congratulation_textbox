@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" role="img" aria-label="春日花环">
+  <defs>
+    <linearGradient id="vine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7e9c75"/>
+      <stop offset=".5" stop-color="#9eb894"/>
+      <stop offset="1" stop-color="#6f8c68"/>
+    </linearGradient>
+    <radialGradient id="petal" cx=".5" cy=".45" r=".6">
+      <stop offset="0" stop-color="#fff8f2"/>
+      <stop offset="1" stop-color="#eab4be"/>
+    </radialGradient>
+  </defs>
+  <path d="M22 74 Q400 190 778 74" fill="none" stroke="url(#vine)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M24 84 Q400 204 776 84" fill="none" stroke="#c2d3b5" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  <g fill="#8ea984">
+    <ellipse cx="120" cy="104" rx="22" ry="9" transform="rotate(28 120 104)"/>
+    <ellipse cx="200" cy="130" rx="24" ry="10" transform="rotate(-26 200 130)"/>
+    <ellipse cx="300" cy="151" rx="25" ry="10" transform="rotate(18 300 151)"/>
+    <ellipse cx="400" cy="159" rx="26" ry="10" transform="rotate(-8 400 159)"/>
+    <ellipse cx="500" cy="151" rx="25" ry="10" transform="rotate(-22 500 151)"/>
+    <ellipse cx="600" cy="130" rx="24" ry="10" transform="rotate(28 600 130)"/>
+    <ellipse cx="680" cy="104" rx="22" ry="9" transform="rotate(-27 680 104)"/>
+  </g>
+  <g>
+    <g transform="translate(80 78)">
+      <circle cx="0" cy="-16" r="12" fill="url(#petal)"/><circle cx="16" cy="0" r="12" fill="url(#petal)"/>
+      <circle cx="0" cy="16" r="12" fill="url(#petal)"/><circle cx="-16" cy="0" r="12" fill="url(#petal)"/>
+      <circle cx="0" cy="0" r="7" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(240 140) scale(.9)">
+      <circle cx="0" cy="-16" r="12" fill="#fffaf3"/><circle cx="16" cy="0" r="12" fill="#fffaf3"/>
+      <circle cx="0" cy="16" r="12" fill="#fffaf3"/><circle cx="-16" cy="0" r="12" fill="#fffaf3"/>
+      <circle cx="0" cy="0" r="7" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(400 158) scale(1.1)">
+      <circle cx="0" cy="-16" r="12" fill="url(#petal)"/><circle cx="16" cy="0" r="12" fill="url(#petal)"/>
+      <circle cx="0" cy="16" r="12" fill="url(#petal)"/><circle cx="-16" cy="0" r="12" fill="url(#petal)"/>
+      <circle cx="0" cy="0" r="7" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(560 140) scale(.9)">
+      <circle cx="0" cy="-16" r="12" fill="#fffaf3"/><circle cx="16" cy="0" r="12" fill="#fffaf3"/>
+      <circle cx="0" cy="16" r="12" fill="#fffaf3"/><circle cx="-16" cy="0" r="12" fill="#fffaf3"/>
+      <circle cx="0" cy="0" r="7" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(720 78)">
+      <circle cx="0" cy="-16" r="12" fill="url(#petal)"/><circle cx="16" cy="0" r="12" fill="url(#petal)"/>
+      <circle cx="0" cy="16" r="12" fill="url(#petal)"/><circle cx="-16" cy="0" r="12" fill="url(#petal)"/>
+      <circle cx="0" cy="0" r="7" fill="#e4b46f"/>
+    </g>
+  </g>
+  <path d="M400 158 q-26 16 -46 14 M400 158 q24 14 44 18" fill="none" stroke="#d9b48a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M370 172 q8 28 22 38 q6 -22 14 -38 M412 176 q14 24 28 30 q0 -20 -10 -36" fill="#f3d9d5" opacity=".9"/>
+</svg>

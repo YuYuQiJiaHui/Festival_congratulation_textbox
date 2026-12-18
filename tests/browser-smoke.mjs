@@ -655,7 +655,65 @@ async function run() {
     await ny.page.screenshot('owner-home-christmas-isolated.png');
     ok('homepage cards are isolated by active theme; brand icon and favicon follow theme icons');
 
-    const allErrors = [...owner.page.errors, ...guest.page.errors, ...writer.page.errors, ...restore.page.errors, ...ny.page.errors, ...nyGuest.page.errors].filter((e) => !e.includes('favicon'));
+    // Birthday theme: one theme package with two selectable styles (spring / autumn).
+    const bd = await newContext(browserCdp, 'birthday');
+    contexts.push(bd);
+    await bd.page.navigate(APP_URL);
+    await bd.page.waitFor("document.querySelector('[data-action=\"open-create\"]')", 'birthday initial home');
+    await bd.page.eval("document.querySelector('.brand').click(); true");
+    await bd.page.waitFor("document.querySelector('.theme-gallery-card')", 'theme gallery with birthday');
+    const bdGallery = await bd.page.eval("({ cards: document.querySelectorAll('.theme-gallery-card').length, spring: !!document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"birthday\"][data-style-id=\"spring\"]'), autumn: !!document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"birthday\"][data-style-id=\"autumn\"]'), previews: document.querySelectorAll('.theme-gallery-stage .birthday-stage').length })");
+    if (bdGallery.cards < 4 || !bdGallery.spring || !bdGallery.autumn || bdGallery.previews < 2) throw new Error('birthday gallery mismatch: ' + JSON.stringify(bdGallery));
+    await bd.page.screenshot('theme-picker-birthday.png');
+    await bd.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"birthday\"][data-style-id=\"spring\"]').click(); true");
+    await bd.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'spring' && document.querySelector('.birthday-spring-stage') && document.querySelector('.brand-cn').innerText === '岁时'", 'home switched to birthday spring', 15000);
+    const bdSpringHome = await bd.page.eval("({ brand: document.querySelector('.brand-cn').innerText, title: document.title, homeText: document.querySelector('.hero-copy h1').innerText, icon: document.querySelector('.brand-mark').getAttribute('data-icon'), favicon: document.querySelector('#site-favicon').getAttribute('href'), items: document.querySelectorAll('.birthday-spring-stage .birthday-item').length, decoImgs: Array.from(document.querySelectorAll('.hero-deco img')).map(i => i.getAttribute('src') + ':' + (i.complete && i.naturalWidth > 0)), treeStage: document.querySelectorAll('.tree-stage, .lantern-stage').length })");
+    if (bdSpringHome.brand !== '岁时' || bdSpringHome.homeText.indexOf('春天') === -1 || bdSpringHome.icon !== 'flower' || !bdSpringHome.favicon.endsWith('assets/themes/birthday/spring/favicon.svg') || bdSpringHome.items < 10 || bdSpringHome.decoImgs.length < 3 || bdSpringHome.decoImgs.some(s => s.endsWith(':false')) || bdSpringHome.treeStage !== 0 || bdSpringHome.title.indexOf('岁时') === -1) throw new Error('birthday spring home mismatch: ' + JSON.stringify(bdSpringHome));
+    await bd.page.screenshot('owner-home-birthday-spring.png');
+    await bd.page.eval("document.querySelector('[data-action=\"open-create\"]').click(); true");
+    await bd.page.waitFor("document.querySelector('#create-form')", 'birthday create modal');
+    const bdCreate = await bd.page.eval("(() => { const rule = window.ShuxiaThemes.defaultRevealRule('birthday'); const now = Date.now(); const got = new Date(document.querySelector('#create-reveal').value).getTime(); return { hint: (document.querySelector('.create-theme-hint') || {}).innerText || '', immediate: rule.immediate === true, delta: Math.abs(got - now) }; })()");
+    if (!bdCreate.immediate || bdCreate.delta > 120000 || bdCreate.hint.indexOf('春日森系') === -1) throw new Error('birthday create state mismatch: ' + JSON.stringify(bdCreate));
+    await bd.page.eval(setValueScript('#create-owner', '春寿星'));
+    await bd.page.eval(setValueScript('#create-name', '春日花墙'));
+    await bd.page.eval("document.querySelector('#create-form').requestSubmit(); true");
+    await bd.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'spring' && document.querySelector('.birthday-spring-stage')", 'birthday spring tree', 20000);
+    await bd.page.waitFor("(() => { const imgs = Array.from(document.querySelectorAll('#scene-bg img, .birthday-stage-bg')); return imgs.length >= 2 && imgs.every(i => i.complete && i.naturalWidth > 0); })()", 'birthday spring assets loaded');
+    const bdSpringTree = await bd.page.eval("({ heading: document.querySelector('.tree-side h1').innerText, stageBg: (document.querySelector('.birthday-stage-bg') || {}).getAttribute ? document.querySelector('.birthday-stage-bg').getAttribute('src') : '', deco: document.querySelectorAll('.spring-deco').length, trellis: document.querySelectorAll('.spring-trellis').length, title: document.title })");
+    if (bdSpringTree.heading !== '春日花墙' || !/birthday\/spring\/scene-meadow\.svg$/.test(bdSpringTree.stageBg) || bdSpringTree.deco < 10 || bdSpringTree.trellis !== 1 || bdSpringTree.title.indexOf('岁时') === -1) throw new Error('birthday spring tree mismatch: ' + JSON.stringify(bdSpringTree));
+    await bd.page.screenshot('owner-tree-birthday-spring.png');
+    ok('birthday theme spring style: ins-style flower wall, icon/favicon mapping and immediate reveal');
+
+    await bd.page.navigate(APP_URL);
+    await bd.page.waitFor("document.querySelector('.brand') && document.documentElement.getAttribute('data-theme') === 'birthday'", 'birthday home after spring tree');
+    await bd.page.eval("document.querySelector('.brand').click(); true");
+    await bd.page.waitFor("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"birthday\"][data-style-id=\"autumn\"]')", 'birthday gallery after spring tree');
+    await bd.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"birthday\"][data-style-id=\"autumn\"]').click(); true");
+    await bd.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'autumn' && document.querySelector('.birthday-autumn-stage') && document.querySelector('.brand-mark').getAttribute('data-icon') === 'leaf' && document.querySelector('#site-favicon').getAttribute('href').endsWith('assets/themes/birthday/autumn/favicon.svg')", 'home switched to birthday autumn', 15000);
+    await bd.page.screenshot('owner-home-birthday-autumn.png');
+    await bd.page.eval("document.querySelector('[data-action=\"open-create\"]').click(); true");
+    await bd.page.waitFor("document.querySelector('#create-form')", 'birthday autumn create modal');
+    await bd.page.eval(setValueScript('#create-owner', '秋寿星'));
+    await bd.page.eval(setValueScript('#create-name', '秋日长桌'));
+    await bd.page.eval("document.querySelector('#create-form').requestSubmit(); true");
+    await bd.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'autumn' && document.querySelector('.birthday-autumn-stage')", 'birthday autumn tree', 20000);
+    const bdAutumnTree = await bd.page.eval("({ heading: document.querySelector('.tree-side h1').innerText, stageBg: (document.querySelector('.birthday-stage-bg') || {}).getAttribute ? document.querySelector('.birthday-stage-bg').getAttribute('src') : '', table: document.querySelectorAll('.autumn-table').length, lines: document.querySelectorAll('.autumn-lines').length, items: document.querySelectorAll('.birthday-autumn-stage .birthday-item').length })");
+    if (bdAutumnTree.heading !== '秋日长桌' || !/birthday\/autumn\/scene-hills\.svg$/.test(bdAutumnTree.stageBg) || bdAutumnTree.table !== 1 || bdAutumnTree.lines !== 1 || bdAutumnTree.items < 10) throw new Error('birthday autumn tree mismatch: ' + JSON.stringify(bdAutumnTree));
+    await bd.page.screenshot('owner-tree-birthday-autumn.png');
+    await bd.page.eval("document.querySelector('[data-action=\"open-share\"]').click(); true");
+    await bd.page.waitFor("document.querySelector('#share-url')", 'birthday autumn share modal');
+    const bdInviteUrl = await bd.page.eval("document.querySelector('#share-url').value");
+    await bd.page.eval("document.querySelector('.modal-close').click(); true");
+    const bdGuest = await newContext(browserCdp, 'birthday-guest');
+    contexts.push(bdGuest);
+    await bdGuest.page.navigate(bdInviteUrl);
+    await bdGuest.page.waitFor("document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'autumn' && document.querySelector('.birthday-autumn-stage') && document.querySelector('#invite-write')", 'birthday autumn invite', 20000);
+    const bdInvite = await bdGuest.page.eval("({ brand: document.querySelector('.brand-cn').innerText, cta: document.querySelector('#invite-write').innerText, title: document.title, items: document.querySelectorAll('.birthday-autumn-stage .birthday-item').length })");
+    if (bdInvite.brand !== '岁时' || bdInvite.cta.indexOf('写一封生日祝福') === -1 || bdInvite.title.indexOf('岁时') === -1 || bdInvite.items < 10) throw new Error('birthday autumn invite mismatch: ' + JSON.stringify(bdInvite));
+    await bdGuest.page.screenshot('guest-invite-birthday-autumn.png');
+    ok('birthday template: spring and autumn styles switch independently, and invite preserves birthday style');
+
+    const allErrors = [...owner.page.errors, ...guest.page.errors, ...writer.page.errors, ...restore.page.errors, ...ny.page.errors, ...nyGuest.page.errors, ...bd.page.errors, ...bdGuest.page.errors].filter((e) => !e.includes('favicon'));
     if (allErrors.length) throw new Error('Browser errors:\n' + allErrors.join('\n'));
 
     console.log('browser test OK (' + checks.length + ' checks)');

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 260" role="img" aria-label="春日野餐篮">
+  <defs>
+    <linearGradient id="wicker" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8ae7a"/>
+      <stop offset="1" stop-color="#b47f4f"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="160" cy="236" rx="126" ry="12" fill="#7f8c6f" opacity=".16"/>
+  <path d="M84 128 q0 -76 76 -76 q76 0 76 76" fill="none" stroke="#c69a68" stroke-width="12" stroke-linecap="round"/>
+  <path d="M96 130 q0 -62 64 -62 q64 0 64 62" fill="none" stroke="#e1bc8d" stroke-width="4" stroke-linecap="round"/>
+  <path d="M72 128 h176 l-16 108 h-144z" fill="url(#wicker)"/>
+  <path d="M72 128 h176 l-4 22 h-168z" fill="#e8c89a"/>
+  <g stroke="#956a42" stroke-width="3" opacity=".55">
+    <path d="M86 152 h154 M82 174 h162 M80 196 h166 M80 216 h166"/>
+    <path d="M110 128 l4 108 M142 128 l2 108 M178 128 l-2 108 M210 128 l-4 108"/>
+  </g>
+  <path d="M154 128 q-4 -52 10 -72" fill="none" stroke="#8ca27f" stroke-width="5" stroke-linecap="round"/>
+  <g>
+    <g transform="translate(164 62)">
+      <circle cx="0" cy="-15" r="11" fill="#fffaf3"/><circle cx="15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="15" r="11" fill="#fffaf3"/><circle cx="-15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="0" r="6" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(128 92) scale(.82)">
+      <circle cx="0" cy="-15" r="11" fill="#f4c7cf"/><circle cx="15" cy="0" r="11" fill="#f4c7cf"/>
+      <circle cx="0" cy="15" r="11" fill="#f4c7cf"/><circle cx="-15" cy="0" r="11" fill="#f4c7cf"/>
+      <circle cx="0" cy="0" r="6" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(196 96) scale(.75)">
+      <circle cx="0" cy="-15" r="11" fill="#fffaf3"/><circle cx="15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="15" r="11" fill="#fffaf3"/><circle cx="-15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="0" r="6" fill="#e4b46f"/>
+    </g>
+  </g>
+  <path d="M124 132 l32 -18 l32 18z" fill="#f3ded9" opacity=".9"/>
+</svg>

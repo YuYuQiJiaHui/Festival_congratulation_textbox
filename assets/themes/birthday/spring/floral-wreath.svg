@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" role="img" aria-label="春日花环">
+  <defs>
+    <radialGradient id="petal" cx=".5" cy=".45" r=".6">
+      <stop offset="0" stop-color="#fffaf4"/>
+      <stop offset="1" stop-color="#e9b3be"/>
+    </radialGradient>
+  </defs>
+  <circle cx="150" cy="150" r="104" fill="none" stroke="#88a67f" stroke-width="18" opacity=".9"/>
+  <circle cx="150" cy="150" r="104" fill="none" stroke="#c2d6b5" stroke-width="4" stroke-dasharray="3 13" opacity=".8"/>
+  <g fill="#9db792">
+    <ellipse cx="72" cy="88" rx="24" ry="9" transform="rotate(-38 72 88)"/>
+    <ellipse cx="226" cy="86" rx="24" ry="9" transform="rotate(38 226 86)"/>
+    <ellipse cx="58" cy="188" rx="22" ry="9" transform="rotate(52 58 188)"/>
+    <ellipse cx="244" cy="190" rx="22" ry="9" transform="rotate(-52 244 190)"/>
+    <ellipse cx="150" cy="49" rx="22" ry="9" transform="rotate(8 150 49)"/>
+    <ellipse cx="150" cy="252" rx="23" ry="9" transform="rotate(-8 150 252)"/>
+  </g>
+  <g>
+    <g transform="translate(86 74)">
+      <circle cx="0" cy="-15" r="11" fill="url(#petal)"/><circle cx="15" cy="0" r="11" fill="url(#petal)"/>
+      <circle cx="0" cy="15" r="11" fill="url(#petal)"/><circle cx="-15" cy="0" r="11" fill="url(#petal)"/>
+      <circle cx="0" cy="0" r="6" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(222 76) scale(1.08)">
+      <circle cx="0" cy="-15" r="11" fill="#fffaf3"/><circle cx="15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="15" r="11" fill="#fffaf3"/><circle cx="-15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="0" r="6" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(150 246) scale(1.05)">
+      <circle cx="0" cy="-15" r="11" fill="url(#petal)"/><circle cx="15" cy="0" r="11" fill="url(#petal)"/>
+      <circle cx="0" cy="15" r="11" fill="url(#petal)"/><circle cx="-15" cy="0" r="11" fill="url(#petal)"/>
+      <circle cx="0" cy="0" r="6" fill="#e4b46f"/>
+    </g>
+    <g transform="translate(58 170) scale(.88)">
+      <circle cx="0" cy="-15" r="11" fill="#fffaf3"/><circle cx="15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="15" r="11" fill="#fffaf3"/><circle cx="-15" cy="0" r="11" fill="#fffaf3"/>
+      <circle cx="0" cy="0" r="6" fill="#e4b46f"/>
+    </g>
+  </g>
+  <path d="M124 238 q26 16 52 0 q-8 -14 -26 -12 q-18 -2 -26 12z" fill="#f1d1d4" opacity=".9"/>
+</svg>

@@ -6,6 +6,7 @@ global.window = global;
 require('../js/themes.js');
 require('../js/themes/christmas.js');
 require('../js/themes/newyear.js');
+require('../js/themes/birthday.js');
 const themes = globalThis.ShuxiaThemes;
 
 (async () => {
@@ -90,5 +91,28 @@ const themes = globalThis.ShuxiaThemes;
     assert.strictEqual(normalized.enabled, false);
     assert.strictEqual(normalized.src, '');
   });
+  // Birthday theme: a light seasonal package with spring and autumn styles.
+  assert.deepStrictEqual(themes.list().map(function (t) { return t.id; }).sort(), ['birthday', 'christmas', 'newyear']);
+  assert.deepStrictEqual(themes.styles('birthday').map(function (s) { return s.id; }), ['spring', 'autumn']);
+  const spring = themes.get('birthday', 'spring');
+  const autumn = themes.get('birthday', 'autumn');
+  assert.strictEqual(spring.id, 'birthday');
+  assert.strictEqual(spring.styleId, 'spring');
+  assert.strictEqual(spring.name, '生日');
+  assert.strictEqual(spring.styleName, '春日森系');
+  assert.strictEqual(spring.stage, 'birthday-spring');
+  assert.strictEqual(spring.icons.mark, 'flower');
+  assert.ok(spring.ornaments.indexOf('flower') !== -1);
+  assert.strictEqual(autumn.styleId, 'autumn');
+  assert.strictEqual(autumn.stage, 'birthday-autumn');
+  assert.strictEqual(autumn.icons.mark, 'leaf');
+  assert.ok(autumn.ornaments.indexOf('leaf') !== -1);
+  const birthdayRule = themes.defaultRevealRule('birthday');
+  assert.strictEqual(birthdayRule.immediate, true);
+  assert.strictEqual(core.defaultRevealTime(plantedAt, birthdayRule), plantedAt);
+  assert.strictEqual(themes.audio('birthday', 'spring').enabled, false);
+  assert.strictEqual(themes.audio('birthday', 'autumn').enabled, false);
+  assert.strictEqual(themes.normalizeStyleId('birthday', 'winter'), 'spring');
+
   console.log('core tests OK; max field length =', maxMsg.field.length, '; sourceCode =', sourceCode);
 })().catch((err) => { console.error(err); process.exit(1); });
