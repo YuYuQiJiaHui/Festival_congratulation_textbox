@@ -1,0 +1,14 @@
+{
+  "id": "newyear",
+  "label": "灯火夜 · 灯河",
+  "items": [
+    { "id": "scene-fireworks", "label": "烟花", "file": "scene-fireworks.svg", "w": 1600, "h": 520 },
+    { "id": "scene-mountains", "label": "远山", "file": "scene-mountains.svg", "w": 1600, "h": 500 },
+    { "id": "scene-pavilion", "label": "楼阁", "file": "scene-pavilion.svg", "w": 620, "h": 430 },
+    { "id": "scene-river", "label": "灯河", "file": "scene-river.svg", "w": 1600, "h": 300 },
+    { "id": "scene-boat", "label": "灯船", "file": "scene-boat.svg", "w": 240, "h": 140 },
+    { "id": "scene-reeds", "label": "芦苇", "file": "scene-reeds.svg", "w": 1600, "h": 260 },
+    { "id": "scene-plum", "label": "梅枝", "file": "scene-plum.svg", "w": 1600, "h": 420 },
+    { "id": "favicon", "label": "灯笼徽章", "file": "favicon.svg", "w": 64, "h": 64 }
+  ]
+}

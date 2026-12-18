@@ -1,0 +1,13 @@
+{
+  "id": "birthday-spring",
+  "label": "岁时 · 春日森系",
+  "items": [
+    { "id": "scene-meadow", "label": "春日草地", "file": "scene-meadow.svg", "w": 600, "h": 750 },
+    { "id": "scene-flowersea", "label": "春日花海", "file": "scene-flowersea.svg", "w": 600, "h": 750 },
+    { "id": "floral-garland", "label": "花环彩带", "file": "floral-garland.svg", "w": 800, "h": 220 },
+    { "id": "floral-wreath", "label": "春日花环", "file": "floral-wreath.svg", "w": 300, "h": 300 },
+    { "id": "picnic-basket", "label": "野餐篮", "file": "picnic-basket.svg", "w": 320, "h": 260 },
+    { "id": "butterfly", "label": "蝴蝶", "file": "butterfly.svg", "w": 120, "h": 120 },
+    { "id": "favicon", "label": "小花徽章", "file": "favicon.svg", "w": 64, "h": 64 }
+  ]
+}

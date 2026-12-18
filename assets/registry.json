@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "note": "素材注册表。每个 pack 是一个文件夹里的 pack.json；新增素材只需加文件夹并在这里登记路径，不需要改代码。",
+  "packs": [
+    "assets/themes/christmas/pack.json",
+    "assets/themes/newyear/pack.json",
+    "assets/themes/birthday/spring/pack.json",
+    "assets/themes/birthday/autumn/pack.json",
+    "assets/common/ornaments/pack.json",
+    "assets/common/emoji/pack.json"
+  ]
+}

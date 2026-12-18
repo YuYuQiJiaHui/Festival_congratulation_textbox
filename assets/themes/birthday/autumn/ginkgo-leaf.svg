@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="银杏叶">
+  <defs>
+    <linearGradient id="ginkgoGold" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#f7dc7f"/>
+      <stop offset="0.48" stop-color="#ecc04e"/>
+      <stop offset="1" stop-color="#d99b30"/>
+    </linearGradient>
+    <linearGradient id="ginkgoStem" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b88645"/>
+      <stop offset="1" stop-color="#7d562f"/>
+    </linearGradient>
+  </defs>
+  <path d="M60 62 C48 56 25 49 10 34 C5 29 4 22 8 16 C17 10 27 12 38 21 C43 25 49 33 53 41 C55 33 58 25 63 19 C68 12 75 10 83 12 C92 14 97 21 96 29 C94 40 85 50 74 56 C69 59 64 61 60 62Z" fill="url(#ginkgoGold)"/>
+  <path d="M60 62 C61 82 59 98 56 116" fill="none" stroke="url(#ginkgoStem)" stroke-width="4" stroke-linecap="round"/>
+  <g fill="none" stroke="rgba(133,85,28,.34)" stroke-width="1.2" stroke-linecap="round">
+    <path d="M58 58 C52 45 41 30 27 18"/>
+    <path d="M58 58 C55 43 49 27 41 14"/>
+    <path d="M59 58 C59 43 57 27 56 14"/>
+    <path d="M60 58 C63 42 67 26 72 15"/>
+    <path d="M61 58 C68 44 77 31 86 21"/>
+    <path d="M62 58 C70 46 80 39 90 33"/>
+  </g>
+  <path d="M60 62 C55 53 45 45 35 40 M60 62 C67 53 77 47 86 43" fill="none" stroke="rgba(255,247,205,.35)" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 150" role="img" aria-label="银杏落叶堆">
+  <defs>
+    <linearGradient id="gpGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2cd67"/><stop offset="1" stop-color="#d1962e"/>
+    </linearGradient>
+    <g id="gp-leaf">
+      <path d="M20 35 C15 31 5 28 1 20 C0 16 2 12 6 10 C11 8 16 11 20 18 C23 12 26 8 31 7 C36 6 40 9 40 14 C40 22 32 29 24 33Z"/>
+      <path d="M20 35 C20 41 19 45 18 50" fill="none" stroke="#9e703b" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M14 128 Q130 104 250 128 L250 146 Q130 132 14 146Z" fill="#c8964f" opacity=".24"/>
+  <g>
+    <use href="#gp-leaf" transform="translate(26 86) rotate(-28) scale(1.02)" fill="#d7a034"/>
+    <use href="#gp-leaf" transform="translate(66 78) rotate(18) scale(1.14)" fill="url(#gpGold)"/>
+    <use href="#gp-leaf" transform="translate(112 86) rotate(-12) scale(1.24)" fill="#e5b13e"/>
+    <use href="#gp-leaf" transform="translate(160 78) rotate(26) scale(1.12)" fill="url(#gpGold)"/>
+    <use href="#gp-leaf" transform="translate(206 90) rotate(-22) scale(1.04)" fill="#d8a134"/>
+    <use href="#gp-leaf" transform="translate(70 118) rotate(6) scale(.88)" fill="#e0aa38"/>
+    <use href="#gp-leaf" transform="translate(136 120) rotate(-18) scale(.98)" fill="#f0c85a"/>
+    <use href="#gp-leaf" transform="translate(198 120) rotate(20) scale(.88)" fill="#dca535"/>
+    <use href="#gp-leaf" transform="translate(110 64) rotate(56) scale(.78)" fill="#f2cd67"/>
+  </g>
+</svg>

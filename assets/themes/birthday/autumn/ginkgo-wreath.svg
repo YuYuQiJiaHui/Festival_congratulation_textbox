@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="银杏叶环">
+  <defs>
+    <linearGradient id="gwGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f1cc66"/><stop offset="1" stop-color="#d39a31"/>
+    </linearGradient>
+    <g id="gw-leaf">
+      <path d="M20 35 C15 31 5 28 1 20 C0 16 2 12 6 10 C11 8 16 11 20 18 C23 12 26 8 31 7 C36 6 40 9 40 14 C40 22 32 29 24 33Z"/>
+      <path d="M20 35 C20 41 19 45 18 50" fill="none" stroke="#9e703b" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#93704a" stroke-width="5" stroke-linecap="round" opacity=".65">
+    <path d="M100 26 C141 26 174 59 174 100 C174 141 141 174 100 174 C59 174 26 141 26 100 C26 59 59 26 100 26Z"/>
+  </g>
+  <g>
+    <use href="#gw-leaf" transform="translate(84 14) rotate(-10) scale(.9)" fill="url(#gwGold)"/>
+    <use href="#gw-leaf" transform="translate(136 22) rotate(38) scale(.86)" fill="#e6b23f"/>
+    <use href="#gw-leaf" transform="translate(162 56) rotate(74) scale(.82)" fill="url(#gwGold)"/>
+    <use href="#gw-leaf" transform="translate(160 112) rotate(116) scale(.84)" fill="#dca434"/>
+    <use href="#gw-leaf" transform="translate(136 154) rotate(152) scale(.86)" fill="url(#gwGold)"/>
+    <use href="#gw-leaf" transform="translate(84 168) rotate(188) scale(.9)" fill="#e7b33e"/>
+    <use href="#gw-leaf" transform="translate(34 150) rotate(226) scale(.84)" fill="url(#gwGold)"/>
+    <use href="#gw-leaf" transform="translate(14 98) rotate(262) scale(.82)" fill="#dca434"/>
+    <use href="#gw-leaf" transform="translate(34 44) rotate(300) scale(.86)" fill="url(#gwGold)"/>
+    <use href="#gw-leaf" transform="translate(98 88) rotate(-20) scale(.7)" fill="#f3d278"/>
+    <use href="#gw-leaf" transform="translate(108 108) rotate(40) scale(.64)" fill="#e9bc4b"/>
+  </g>
+</svg>

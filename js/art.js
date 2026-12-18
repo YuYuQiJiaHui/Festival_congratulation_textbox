@@ -517,38 +517,20 @@
     });
   }
 
-  // ---------- Card asset packs (all local files; declaration only) ----------
-  var THEME_ASSET_DEFS = [
-    { id: 'christmas', label: '圣诞夜 · assets/themes/christmas', items: [
-      { id: 'scene-hills', label: '雪丘', file: 'scene-hills.svg', w: 1600, h: 520 },
-      { id: 'scene-pines', label: '松林', file: 'scene-pines.svg', w: 420, h: 640 },
-      { id: 'scene-snowfield', label: '雪地', file: 'scene-snowfield.svg', w: 1600, h: 300 },
-      { id: 'scene-garland', label: '彩灯花环', file: 'scene-garland.svg', w: 1000, h: 190 },
-      { id: 'scene-cabin', label: '暖窗木屋', file: 'scene-cabin.svg', w: 480, h: 380 },
-      { id: 'scene-gifts', label: '礼物堆', file: 'scene-gifts.svg', w: 460, h: 280 },
-      { id: 'scene-wreath', label: '花环', file: 'scene-wreath.svg', w: 220, h: 260 },
-      { id: 'favicon', label: '小树徽章', file: 'favicon.svg', w: 64, h: 64 }
-    ] },
-    { id: 'newyear', label: '灯火夜 · assets/themes/newyear', items: [
-      { id: 'scene-fireworks', label: '烟花', file: 'scene-fireworks.svg', w: 1600, h: 520 },
-      { id: 'scene-mountains', label: '远山', file: 'scene-mountains.svg', w: 1600, h: 500 },
-      { id: 'scene-pavilion', label: '楼阁', file: 'scene-pavilion.svg', w: 620, h: 430 },
-      { id: 'scene-river', label: '灯河', file: 'scene-river.svg', w: 1600, h: 300 },
-      { id: 'scene-boat', label: '灯船', file: 'scene-boat.svg', w: 240, h: 140 },
-      { id: 'scene-reeds', label: '芦苇', file: 'scene-reeds.svg', w: 1600, h: 260 },
-      { id: 'scene-plum', label: '梅枝', file: 'scene-plum.svg', w: 1600, h: 420 },
-      { id: 'favicon', label: '灯笼徽章', file: 'favicon.svg', w: 64, h: 64 }
-    ] }
-  ];
-  var assetPackCache = null;
+  // ---------- Card asset packs (loaded from the editable JSON registry) ----------
+  // Top-level registry: assets/registry.json. Each entry points to a folder's
+  // pack.json; item files are resolved relative to that manifest. Add a folder,
+  // write its pack.json, and register it in assets/registry.json — no JS edit.
+  var ASSET_REGISTRY_URL = 'assets/registry.json';
+  var assetRegistryPromise = null;
+  var assetPacks = [];
   var assetImageCache = {};
   var emojiDataCache = {};
-  function symbolDataUrl(id) {
-    if (typeof document === 'undefined') return '';
-    var sym = document.getElementById('orn-' + id);
-    if (!sym) return '';
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">' + sym.innerHTML + '</svg>';
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  function isLocalAssetPath(value) {
+    if (typeof value !== 'string' || !value) return false;
+    if (value.indexOf('\\') !== -1 || value.indexOf('..') !== -1) return false;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(value) || value.charAt(0) === '/') return false;
+    return /^assets\/[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value);
   }
   function emojiDataUrl(emoji) {
     if (emojiDataCache[emoji]) return emojiDataCache[emoji];
@@ -565,40 +547,82 @@
     emojiDataCache[emoji] = url;
     return url;
   }
-  function cardAssetPacks() {
-    if (assetPackCache) return assetPackCache;
-    var packs = [];
-    THEME_ASSET_DEFS.forEach(function (def) {
-      var pack = { id: def.id, label: def.label, folder: 'assets/themes/' + def.id + '/', items: [] };
-      def.items.forEach(function (it) {
-        pack.items.push({ id: it.id, pack: def.id, label: it.label, src: 'assets/themes/' + def.id + '/' + it.file, w: it.w, h: it.h });
-      });
-      packs.push(pack);
-    });
-    var core = root.ShuxiaCore;
-    var ornItems = [];
-    ((core && core.ORNAMENTS) || []).forEach(function (o) {
-      var src = symbolDataUrl(o.id);
-      if (src) ornItems.push({ id: 'orn-' + o.id, pack: 'ornaments', label: o.label, src: src, w: 40, h: 40 });
-    });
-    if (ornItems.length) packs.push({ id: 'ornaments', label: '挂饰图标 · index.html 内联', folder: 'index.html · <symbol>', items: ornItems });
-    var emojiItems = [];
-    try {
-      var themes = root.ShuxiaThemes;
-      if (themes && themes.list) {
-        themes.list().forEach(function (info) {
-          var full = themes.get(info.id);
-          if (!full || !full.emoji || full.emoji.review !== 'approved' || !Array.isArray(full.emoji.items)) return;
-          full.emoji.items.forEach(function (ch, i) {
-            var src = emojiDataUrl(ch);
-            if (src) emojiItems.push({ id: 'emoji-' + i + '-' + ch.codePointAt(0).toString(16), pack: 'emoji', label: ch + ' ' + (full.name || ''), src: src, w: 128, h: 128 });
-          });
-        });
+  function normalizeAssetPack(raw, manifestPath) {
+    if (!raw || typeof raw !== 'object') return null;
+    var id = typeof raw.id === 'string' && /^[a-z0-9][a-z0-9_-]{0,31}$/.test(raw.id) ? raw.id : '';
+    if (!id) return null;
+    var slash = manifestPath.lastIndexOf('/');
+    var folder = slash < 0 ? 'assets/' : manifestPath.slice(0, slash + 1);
+    if (!isLocalAssetPath(folder + 'x')) return null;
+    var pack = {
+      id: id,
+      label: typeof raw.label === 'string' && raw.label ? raw.label : id,
+      folder: folder,
+      items: []
+    };
+    var seen = {};
+    (Array.isArray(raw.items) ? raw.items : []).forEach(function (it) {
+      if (!it || typeof it !== 'object') return;
+      var itemId = typeof it.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(it.id) ? it.id : '';
+      if (!itemId || seen[itemId]) return;
+      var label = typeof it.label === 'string' && it.label ? it.label : itemId;
+      var w = Number(it.w != null ? it.w : it.width);
+      var h = Number(it.h != null ? it.h : it.height);
+      if (!Number.isFinite(w) || w <= 0) w = 128;
+      if (!Number.isFinite(h) || h <= 0) h = 128;
+      var item = { id: itemId, pack: id, label: label, w: w, h: h };
+      if (it.source === 'emoji' || typeof it.emoji === 'string') {
+        if (typeof it.emoji !== 'string' || !it.emoji) return;
+        var emojiSrc = emojiDataUrl(it.emoji);
+        if (!emojiSrc) return;
+        item.src = emojiSrc;
+      } else {
+        var rel = typeof it.file === 'string' ? it.file.trim() : (typeof it.src === 'string' ? it.src.trim() : '');
+        if (!rel) return;
+        var full = folder + rel;
+        if (!isLocalAssetPath(full)) return;
+        item.src = full;
       }
-    } catch (e) { /* no emoji if registry is not ready */ }
-    if (emojiItems.length) packs.push({ id: 'emoji', label: '主题 emoji · 已审核', folder: '主题配置 emoji (approved)', items: emojiItems });
-    assetPackCache = packs;
-    return packs;
+      seen[itemId] = true;
+      pack.items.push(item);
+    });
+    return pack.items.length ? pack : null;
+  }
+  function loadAssetRegistry() {
+    if (assetRegistryPromise) return assetRegistryPromise;
+    if (typeof fetch !== 'function' || typeof document === 'undefined') {
+      assetPacks = [];
+      assetRegistryPromise = Promise.resolve(assetPacks);
+      return assetRegistryPromise;
+    }
+    assetRegistryPromise = fetch(ASSET_REGISTRY_URL, { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('素材注册表加载失败：' + res.status);
+      return res.json();
+    }).then(function (registry) {
+      var list = registry && Array.isArray(registry.packs) ? registry.packs : [];
+      return Promise.all(list.map(function (entry) {
+        var manifestPath = typeof entry === 'string' ? entry : (entry && typeof entry.manifest === 'string' ? entry.manifest : '');
+        manifestPath = String(manifestPath || '').trim();
+        if (!isLocalAssetPath(manifestPath) || !/\.json$/i.test(manifestPath)) return null;
+        return fetch(manifestPath, { cache: 'no-store' }).then(function (res) {
+          if (!res.ok) throw new Error(res.status);
+          return res.json();
+        }).then(function (rawPack) {
+          return normalizeAssetPack(rawPack, manifestPath);
+        }).catch(function () { return null; });
+      }));
+    }).then(function (packs) {
+      assetPacks = packs.filter(function (p) { return !!p; });
+      return assetPacks;
+    }).catch(function (err) {
+      assetPacks = [];
+      if (typeof console !== 'undefined' && console.warn) console.warn('素材注册表加载失败：', err);
+      return assetPacks;
+    });
+    return assetRegistryPromise;
+  }
+  function cardAssetPacks() {
+    return assetPacks;
   }
   function findAsset(packId, assetId) {
     var packs = cardAssetPacks();
@@ -1259,6 +1283,7 @@
     normalizeCard: normalizeCard,
     normalizeHex: normalizeHex,
     cardAssetPacks: cardAssetPacks,
+    loadAssetRegistry: loadAssetRegistry,
     findAsset: findAsset,
     normalizeDecorations: normalizeDecorations,
     layerEntries: layerEntries,

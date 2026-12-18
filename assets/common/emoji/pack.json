@@ -1,0 +1,10 @@
+{
+  "id": "emoji",
+  "label": "通用 · emoji（已审核）",
+  "items": [
+    { "id": "emoji-fireworks", "label": "🎇 烟花", "source": "emoji", "emoji": "🎇", "w": 128, "h": 128 },
+    { "id": "emoji-sparkles", "label": "✨ 星光", "source": "emoji", "emoji": "✨", "w": 128, "h": 128 },
+    { "id": "emoji-lantern", "label": "🏮 灯笼", "source": "emoji", "emoji": "🏮", "w": 128, "h": 128 },
+    { "id": "emoji-firework", "label": "🎆 烟花", "source": "emoji", "emoji": "🎆", "w": 128, "h": 128 }
+  ]
+}

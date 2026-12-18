@@ -2449,7 +2449,7 @@
     }
   }
 
-  function init() {
+  function startApp() {
     initSnow();
     document.addEventListener('click', function (e) {
       var brandClicked = e.target.closest ? e.target.closest('.brand') : null;
@@ -2471,6 +2471,11 @@
     });
     window.addEventListener('hashchange', function () { renderRoute(); });
     renderRoute();
+  }
+
+  function init() {
+    var ready = (Art && typeof Art.loadAssetRegistry === 'function') ? Art.loadAssetRegistry() : Promise.resolve();
+    ready.then(startApp, startApp);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -1,0 +1,14 @@
+{
+  "id": "christmas",
+  "label": "圣诞夜 · 树下",
+  "items": [
+    { "id": "scene-hills", "label": "雪丘", "file": "scene-hills.svg", "w": 1600, "h": 520 },
+    { "id": "scene-pines", "label": "松林", "file": "scene-pines.svg", "w": 420, "h": 640 },
+    { "id": "scene-snowfield", "label": "雪地", "file": "scene-snowfield.svg", "w": 1600, "h": 300 },
+    { "id": "scene-garland", "label": "彩灯花环", "file": "scene-garland.svg", "w": 1000, "h": 190 },
+    { "id": "scene-cabin", "label": "暖窗木屋", "file": "scene-cabin.svg", "w": 480, "h": 380 },
+    { "id": "scene-gifts", "label": "礼物堆", "file": "scene-gifts.svg", "w": 460, "h": 280 },
+    { "id": "scene-wreath", "label": "花环", "file": "scene-wreath.svg", "w": 220, "h": 260 },
+    { "id": "favicon", "label": "小树徽章", "file": "favicon.svg", "w": 64, "h": 64 }
+  ]
+}

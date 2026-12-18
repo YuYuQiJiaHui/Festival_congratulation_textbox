@@ -1,0 +1,16 @@
+{
+  "id": "birthday-autumn",
+  "label": "岁时 · 秋日暖信",
+  "items": [
+    { "id": "scene-hills", "label": "秋日山丘", "file": "scene-hills.svg", "w": 600, "h": 750 },
+    { "id": "scene-ginkgo", "label": "银杏树", "file": "scene-ginkgo.svg", "w": 600, "h": 750 },
+    { "id": "autumn-garland", "label": "秋叶彩带", "file": "autumn-garland.svg", "w": 800, "h": 220 },
+    { "id": "autumn-wreath", "label": "秋日花环", "file": "autumn-wreath.svg", "w": 300, "h": 300 },
+    { "id": "pumpkin-pile", "label": "南瓜堆", "file": "pumpkin-pile.svg", "w": 320, "h": 260 },
+    { "id": "ginkgo-garland", "label": "银杏枝", "file": "ginkgo-garland.svg", "w": 420, "h": 160 },
+    { "id": "ginkgo-wreath", "label": "银杏叶环", "file": "ginkgo-wreath.svg", "w": 200, "h": 200 },
+    { "id": "ginkgo-pile", "label": "银杏落叶堆", "file": "ginkgo-pile.svg", "w": 260, "h": 150 },
+    { "id": "ginkgo-leaf", "label": "银杏叶", "file": "ginkgo-leaf.svg", "w": 120, "h": 120 },
+    { "id": "favicon", "label": "秋叶徽章", "file": "favicon.svg", "w": 64, "h": 64 }
+  ]
+}

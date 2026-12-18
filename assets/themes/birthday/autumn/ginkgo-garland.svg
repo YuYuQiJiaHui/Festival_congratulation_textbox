@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 160" role="img" aria-label="银杏枝">
+  <defs>
+    <linearGradient id="ggGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3d06a"/><stop offset="1" stop-color="#d69b31"/>
+    </linearGradient>
+    <g id="gg-leaf">
+      <path d="M20 34 C15 30 5 27 1 19 C0 15 2 11 6 9 C11 7 16 10 20 17 C23 11 26 7 31 6 C36 5 40 8 40 13 C40 21 32 28 24 32Z"/>
+      <path d="M20 34 C20 40 19 45 18 50" fill="none" stroke="#9e703b" stroke-width="2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#8d623c" stroke-linecap="round">
+    <path d="M18 20 C110 58 224 72 402 38" stroke-width="6"/>
+    <path d="M102 44 C86 78 76 102 82 132" stroke-width="3.4"/>
+    <path d="M234 60 C254 88 278 106 304 118" stroke-width="3.2"/>
+    <path d="M322 48 C338 70 358 84 388 92" stroke-width="3"/>
+  </g>
+  <g>
+    <use href="#gg-leaf" transform="translate(26 40) rotate(-22) scale(1.02)" fill="url(#ggGold)"/>
+    <use href="#gg-leaf" transform="translate(78 52) rotate(16) scale(1.08)" fill="#e2ad38"/>
+    <use href="#gg-leaf" transform="translate(120 76) rotate(-10) scale(.92)" fill="url(#ggGold)"/>
+    <use href="#gg-leaf" transform="translate(166 72) rotate(30) scale(1.04)" fill="#edc24d"/>
+    <use href="#gg-leaf" transform="translate(214 76) rotate(-18) scale(1.06)" fill="url(#ggGold)"/>
+    <use href="#gg-leaf" transform="translate(262 78) rotate(22) scale(.94)" fill="#dba434"/>
+    <use href="#gg-leaf" transform="translate(306 66) rotate(-14) scale(1.02)" fill="url(#ggGold)"/>
+    <use href="#gg-leaf" transform="translate(352 58) rotate(18) scale(1.1)" fill="#edc24d"/>
+    <use href="#gg-leaf" transform="translate(396 48) rotate(-28) scale(.94)" fill="url(#ggGold)"/>
+    <use href="#gg-leaf" transform="translate(80 122) rotate(24) scale(.86)" fill="#e5b03c"/>
+    <use href="#gg-leaf" transform="translate(300 126) rotate(-16) scale(.9)" fill="url(#ggGold)"/>
+    <use href="#gg-leaf" transform="translate(384 98) rotate(26) scale(.86)" fill="#d89f33"/>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+{
+  "id": "ornaments",
+  "label": "通用 · 挂饰",
+  "items": [
+    { "id": "orn-ball", "label": "红莓球", "file": "orn-ball.svg", "w": 40, "h": 40 },
+    { "id": "orn-star", "label": "星星", "file": "orn-star.svg", "w": 40, "h": 40 },
+    { "id": "orn-bell", "label": "铃铛", "file": "orn-bell.svg", "w": 40, "h": 40 },
+    { "id": "orn-candy", "label": "拐杖糖", "file": "orn-candy.svg", "w": 40, "h": 40 },
+    { "id": "orn-envelope", "label": "信封", "file": "orn-envelope.svg", "w": 40, "h": 40 },
+    { "id": "orn-snowflake", "label": "雪片", "file": "orn-snowflake.svg", "w": 40, "h": 40 },
+    { "id": "orn-pinecone", "label": "松果", "file": "orn-pinecone.svg", "w": 40, "h": 40 },
+    { "id": "orn-moon", "label": "月亮", "file": "orn-moon.svg", "w": 40, "h": 40 },
+    { "id": "orn-lantern", "label": "红灯笼", "file": "orn-lantern.svg", "w": 40, "h": 40 },
+    { "id": "orn-sky", "label": "孔明灯", "file": "orn-sky.svg", "w": 40, "h": 40 },
+    { "id": "orn-flower", "label": "小花", "file": "orn-flower.svg", "w": 40, "h": 40 },
+    { "id": "orn-leaf", "label": "秋叶", "file": "orn-leaf.svg", "w": 40, "h": 40 }
+  ]
+}
