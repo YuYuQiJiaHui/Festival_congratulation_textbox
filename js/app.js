@@ -50,6 +50,7 @@
   var lastModalFocus = null;
   var activeCardPackId = '';
   var activeCardEditor = null;
+  var pendingDeepImport = null;
 
   function parseRoute() {
     var raw = String(location.hash || '').replace(/^#\/?/, '');
@@ -60,6 +61,7 @@
     if (parts[0] === 'compose' && parts[1]) return { name: 'compose', token: parts[1] };
     if (parts[0] === 'write') return { name: 'write', id: parts[1] ? decodeURIComponent(parts[1]) : null };
     if (parts[0] === 'result' && parts[1]) return { name: 'result', id: decodeURIComponent(parts[1]) };
+    if (parts[0] === 'import' && parts[1]) return { name: 'import', field: decodeURIComponent(parts.slice(1).join('/')) };
     if (parts[0] === 'outbox') return { name: 'outbox' };
     return { name: 'notfound' };
   }
@@ -72,6 +74,18 @@
     catch (e) { return location.origin + location.pathname; }
   }
   function inviteUrl(token) { return siteUrl() + '#/invite/' + token; }
+  function importDeepLink(field) { return siteUrl() + '#/import/' + encodeURIComponent(field); }
+  function fieldFromScanText(text) {
+    var raw = String(text || '').trim();
+    var mark = '#/import/';
+    if (raw.indexOf(mark) !== -1) {
+      raw = raw.slice(raw.indexOf(mark) + mark.length);
+      try { raw = decodeURIComponent(raw); } catch (e) { /* keep raw */ }
+    }
+    var m = raw.match(/XT1\.[A-Za-z0-9_-]+/);
+    if (m) return m[0];
+    return raw;
+  }
   function iconSvg(name, className) {
     var icons = {
       tree: '<path d="M12 2 15 7h-2l3.5 6H14l3 6h-4v3h-2v-3H7l3-6H7.5L11 7H9l3-5z" fill="currentColor"/>',
@@ -264,9 +278,29 @@
       } catch (e) { reject(e); }
     });
   }
+  function inChatWebview() {
+    return /MicroMessenger|QQ\/|Weibo/i.test(String(navigator.userAgent || ''));
+  }
+  function showLongPressImage(blob, filename, title) {
+    var url = URL.createObjectURL(blob);
+    openModal(
+      modalHead(title || '长按保存图片', '保存') +
+      '<div class="longpress-box">' +
+        '<p class="modal-note">当前是在聊天软件的浏览器里，可能无法直接下载。请<strong>长按下面的图片</strong>，选择「保存图片」或「发送给朋友」；不要点返回，否则图片会丢失。</p>' +
+        '<img class="longpress-image" src="' + url + '" alt="待保存的图片">' +
+        '<div class="button-row"><a class="btn btn-ghost btn-small" href="' + url + '" download="' + esc(filename) + '">仍然尝试下载</a>' +
+        '<button class="btn btn-text btn-small" type="button" data-action="close-modal">保存好了</button></div>' +
+      '</div>');
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
   async function downloadCanvas(canvas, filename) {
     var blob = await canvasBlob(canvas);
+    if (inChatWebview()) {
+      showLongPressImage(blob, filename, '长按保存贺卡图片');
+      return false;
+    }
     downloadBlob(blob, filename);
+    return true;
   }
   async function shareCanvas(canvas, filename, text) {
     try {
@@ -684,6 +718,44 @@
   // ---------------------------------------------------------------------------
   // Owner tree view
   // ---------------------------------------------------------------------------
+  async function routeImport(seq, fieldRaw) {
+    var field = fieldFromScanText(fieldRaw);
+    var trees = await Store.getAllTrees();
+    if (seq !== routeSeq) return;
+    var fallbackTheme = applySiteTheme();
+    applyChrome(fallbackTheme);
+    var fw = themeWords();
+    if (!trees.length) {
+      document.title = '没有找到这封信的钥匙 · ' + fw.brand;
+      appEl.innerHTML = errorView('没有找到这封信的钥匙', '这张二维码里的信只能用收到它的浏览器里的私钥打开。请让朋友把贺卡图片或密文字段发给' + (fw.owner || '树主') + '，在原来的浏览器里导入。');
+      return;
+    }
+    var match = null;
+    for (var i = 0; i < trees.length; i++) {
+      try {
+        var dec = await Core.decryptMessage({ tree: trees[i], field: field });
+        match = { tree: trees[i], dec: dec };
+        break;
+      } catch (e) { /* try next local tree */ }
+    }
+    if (seq !== routeSeq) return;
+    if (!match) {
+      document.title = '打不开这封信 · ' + fw.brand;
+      appEl.innerHTML = errorView('打不开这封信', '当前浏览器里的' + (fw.object || '树') + '没有能解开这张二维码的私钥。可能它不是发给这台设备上的' + (fw.object || '树') + '的，或者你换过浏览器、清除过站点数据。');
+      return;
+    }
+    var existing = await Store.getMessage(match.dec.id);
+    if (seq !== routeSeq) return;
+    if (existing) {
+      pendingDeepImport = null;
+      navigate('#/tree/' + encodeURIComponent(match.tree.id));
+      toast('这封信已经在这台设备上了。');
+      return;
+    }
+    pendingDeepImport = { treeId: match.tree.id, field: field, dec: match.dec };
+    navigate('#/tree/' + encodeURIComponent(match.tree.id));
+  }
+
   async function routeTree(seq, id) {
     var tree = await Store.getTree(id);
     if (seq !== routeSeq) return;
@@ -771,6 +843,11 @@
       '</div>';
     appEl.innerHTML = html;
     startTicker(tree.revealAt, tree.revealAt > now ? function () { if (seq === routeSeq) renderRoute(); } : null);
+    if (pendingDeepImport && pendingDeepImport.treeId === tree.id && seq === routeSeq) {
+      var deep = pendingDeepImport;
+      pendingDeepImport = null;
+      openImportConfirm(tree, deep.field, deep.dec);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1004,7 +1081,7 @@
     async function updateBasePreview() {
       var mySeq = ++previewSeq;
       var canvas = await Art.makeMessageCard({
-        field: rec.field, recipient: rec.targetOwner, stickers: [],
+        field: rec.field, qrText: importDeepLink(rec.field), recipient: rec.targetOwner, stickers: [],
         card: { ratio: card.ratio, paper: card.paper, decorations: [] },
         themeId: rec.themeId || Themes.currentId(),
         styleId: rec.styleId || Themes.currentStyleId()
@@ -1016,7 +1093,7 @@
     async function updatePoster() {
       var mySeq = ++posterSeq;
       var canvas = await Art.makeMessageCard({
-        field: rec.field, recipient: rec.targetOwner, stickers: stickers,
+        field: rec.field, qrText: importDeepLink(rec.field), recipient: rec.targetOwner, stickers: stickers,
         card: { ratio: card.ratio, paper: card.paper, decorations: decorations },
         themeId: rec.themeId || Themes.currentId(),
         styleId: rec.styleId || Themes.currentStyleId()
@@ -1610,6 +1687,7 @@
     document.title = '信已经封好 · ' + (cp.brand || '树下');
     var previewCanvas = await Art.makeMessageCard({
       field: rec.field,
+      qrText: importDeepLink(rec.field),
       recipient: rec.targetOwner,
       stickers: [],
       card: { ratio: card.ratio, paper: card.paper, decorations: [] },
@@ -1919,8 +1997,8 @@
       submitEl.classList.add('is-busy');
       submitEl.textContent = '正在读取这封信…';
       try {
-        var field = pasted;
-        if (file) field = String(await Art.decodeQrImage(file)).trim();
+        var field = fieldFromScanText(pasted);
+        if (file) field = fieldFromScanText(String(await Art.decodeQrImage(file)).trim());
         var dec = await Core.decryptMessage({ tree: tree, field: field });
         var existing = await Store.getMessage(dec.id);
         if (existing) throw new Error('这封信已经在这台设备上了，同一封信不能挂两次。');
@@ -2390,8 +2468,8 @@
       case 'download-poster': {
         var poster = posters.get(el.getAttribute('data-poster-key'));
         if (!poster) { toast('海报还没有生成，请重新打开。', true); return; }
-        await downloadCanvas(poster.canvas, poster.filename);
-        toast('开始保存海报。');
+        var downloaded = await downloadCanvas(poster.canvas, poster.filename);
+        if (downloaded) toast('开始保存海报。');
         return;
       }
       case 'share-result': {
@@ -2430,6 +2508,7 @@
           location.hash = '#/write';
           return;
         }
+        case 'import': await routeImport(seq, route.field); break;
         case 'write': await routeWrite(seq, route.id); break;
         case 'result': await routeResult(seq, route.id); break;
         case 'outbox': await routeOutbox(seq); break;

@@ -594,7 +594,7 @@ async function run() {
     await ny.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage')", 'newyear tree stage', 20000);
     await ny.page.waitFor("(() => { const imgs = Array.from(document.querySelectorAll('#scene-bg img')); return imgs.length >= 7 && imgs.every(img => img.complete && img.naturalWidth > 0); })()", 'newyear scene assets loaded');
     const nyState = await ny.page.eval("({ theme: document.documentElement.getAttribute('data-theme'), style: document.documentElement.getAttribute('data-style'), brand: document.querySelector('.brand-cn').innerText, deco: document.querySelectorAll('.lantern-deco').length, triggers: document.querySelectorAll('.lantern-trigger').length, heading: document.querySelector('.tree-side h1').innerText, postGroups: document.querySelectorAll('.lantern-post-group').length, posts: document.querySelectorAll('.lantern-post').length, charms: Array.from(document.querySelectorAll('.lantern-charm')).map(el => el.textContent), sceneImgs: Array.from(document.querySelectorAll('#scene-bg img')).map(img => img.getAttribute('src') + ':' + (img.complete && img.naturalWidth > 0)) })");
-    if (nyState.theme !== 'newyear' || nyState.style !== 'lantern' || nyState.brand !== '灯河' || nyState.deco < 5 || nyState.postGroups < 10 || nyState.posts < 10 || nyState.charms.length < 4 || nyState.charms.join('').indexOf('🏮') === -1) throw new Error('newyear tree state mismatch: ' + JSON.stringify(nyState));
+    if (nyState.theme !== 'newyear' || nyState.style !== 'lantern' || nyState.brand !== '灯河' || nyState.deco !== 0 || nyState.triggers !== 0 || nyState.postGroups < 10 || nyState.posts < 10 || nyState.charms.length < 4 || nyState.charms.join('').indexOf('🏮') === -1) throw new Error('newyear tree state mismatch: ' + JSON.stringify(nyState));
     await ny.page.screenshot('owner-tree-newyear.png');
     ok('newyear theme creates a lantern stage with new brand, timber posts and emoji charms');
 
@@ -671,7 +671,7 @@ async function run() {
     await bd.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"birthday\"][data-style-id=\"spring\"]').click(); true");
     await bd.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'spring' && document.querySelector('.birthday-spring-stage') && document.querySelector('.brand-cn').innerText === '岁时'", 'home switched to birthday spring', 15000);
     const bdSpringHome = await bd.page.eval("({ brand: document.querySelector('.brand-cn').innerText, title: document.title, homeText: document.querySelector('.hero-copy h1').innerText, icon: document.querySelector('.brand-mark').getAttribute('data-icon'), favicon: document.querySelector('#site-favicon').getAttribute('href'), items: document.querySelectorAll('.birthday-spring-stage .birthday-item').length, decoImgs: Array.from(document.querySelectorAll('.hero-deco img')).map(i => i.getAttribute('src') + ':' + (i.complete && i.naturalWidth > 0)), treeStage: document.querySelectorAll('.tree-stage, .lantern-stage').length })");
-    if (bdSpringHome.brand !== '岁时' || bdSpringHome.homeText.indexOf('春天') === -1 || bdSpringHome.icon !== 'flower' || !bdSpringHome.favicon.endsWith('assets/themes/birthday/spring/favicon.svg') || bdSpringHome.items < 10 || bdSpringHome.decoImgs.length < 3 || bdSpringHome.decoImgs.some(s => s.endsWith(':false')) || bdSpringHome.treeStage !== 0 || bdSpringHome.title.indexOf('岁时') === -1) throw new Error('birthday spring home mismatch: ' + JSON.stringify(bdSpringHome));
+    if (bdSpringHome.brand !== '岁时' || bdSpringHome.homeText.indexOf('春天') === -1 || bdSpringHome.icon !== 'flower' || !bdSpringHome.favicon.endsWith('assets/themes/birthday/spring/favicon.svg') || bdSpringHome.items !== 0 || bdSpringHome.decoImgs.length < 3 || bdSpringHome.decoImgs.some(s => s.endsWith(':false')) || bdSpringHome.treeStage !== 0 || bdSpringHome.title.indexOf('岁时') === -1) throw new Error('birthday spring home mismatch: ' + JSON.stringify(bdSpringHome));
     await bd.page.screenshot('owner-home-birthday-spring.png');
     await bd.page.eval("document.querySelector('[data-action=\"open-create\"]').click(); true");
     await bd.page.waitFor("document.querySelector('#create-form')", 'birthday create modal');
@@ -683,7 +683,7 @@ async function run() {
     await bd.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'spring' && document.querySelector('.birthday-spring-stage')", 'birthday spring tree', 20000);
     await bd.page.waitFor("(() => { const imgs = Array.from(document.querySelectorAll('#scene-bg img, .birthday-stage-bg')); return imgs.length >= 2 && imgs.every(i => i.complete && i.naturalWidth > 0); })()", 'birthday spring assets loaded');
     const bdSpringTree = await bd.page.eval("({ heading: document.querySelector('.tree-side h1').innerText, stageBg: (document.querySelector('.birthday-stage-bg') || {}).getAttribute ? document.querySelector('.birthday-stage-bg').getAttribute('src') : '', deco: document.querySelectorAll('.spring-deco').length, trellis: document.querySelectorAll('.spring-trellis').length, title: document.title })");
-    if (bdSpringTree.heading !== '春日花海' || !/birthday\/spring\/scene-flowersea\.svg$/.test(bdSpringTree.stageBg) || bdSpringTree.deco < 10 || bdSpringTree.trellis !== 0 || bdSpringTree.title.indexOf('岁时') === -1) throw new Error('birthday spring tree mismatch: ' + JSON.stringify(bdSpringTree));
+    if (bdSpringTree.heading !== '春日花海' || !/birthday\/spring\/scene-flowersea\.svg$/.test(bdSpringTree.stageBg) || bdSpringTree.deco !== 0 || bdSpringTree.trellis !== 0 || bdSpringTree.title.indexOf('岁时') === -1) throw new Error('birthday spring tree mismatch: ' + JSON.stringify(bdSpringTree));
     await bd.page.screenshot('owner-tree-birthday-spring.png');
     ok('birthday theme spring style: blue sky, kites, flower sea and butterflies with icon/favicon mapping and immediate reveal');
 
@@ -701,7 +701,7 @@ async function run() {
     await bd.page.eval("document.querySelector('#create-form').requestSubmit(); true");
     await bd.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'autumn' && document.querySelector('.birthday-autumn-stage')", 'birthday autumn tree', 20000);
     const bdAutumnTree = await bd.page.eval("({ heading: document.querySelector('.tree-side h1').innerText, stageBg: (document.querySelector('.birthday-stage-bg') || {}).getAttribute ? document.querySelector('.birthday-stage-bg').getAttribute('src') : '', table: document.querySelectorAll('.autumn-table').length, lines: document.querySelectorAll('.autumn-lines').length, items: document.querySelectorAll('.birthday-autumn-stage .birthday-item').length })");
-    if (bdAutumnTree.heading !== '银杏树下' || !/birthday\/autumn\/scene-ginkgo\.svg$/.test(bdAutumnTree.stageBg) || bdAutumnTree.table !== 0 || bdAutumnTree.lines !== 0 || bdAutumnTree.items < 10) throw new Error('birthday autumn tree mismatch: ' + JSON.stringify(bdAutumnTree));
+    if (bdAutumnTree.heading !== '银杏树下' || !/birthday\/autumn\/scene-ginkgo\.svg$/.test(bdAutumnTree.stageBg) || bdAutumnTree.table !== 0 || bdAutumnTree.lines !== 0 || bdAutumnTree.items !== 0) throw new Error('birthday autumn tree mismatch: ' + JSON.stringify(bdAutumnTree));
     await bd.page.screenshot('owner-tree-birthday-autumn.png');
     await bd.page.eval("document.querySelector('[data-action=\"open-share\"]').click(); true");
     await bd.page.waitFor("document.querySelector('#share-url')", 'birthday autumn share modal');
@@ -712,8 +712,36 @@ async function run() {
     await bdGuest.page.navigate(bdInviteUrl);
     await bdGuest.page.waitFor("document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'autumn' && document.querySelector('.birthday-autumn-stage') && document.querySelector('#invite-write')", 'birthday autumn invite', 20000);
     const bdInvite = await bdGuest.page.eval("({ brand: document.querySelector('.brand-cn').innerText, cta: document.querySelector('#invite-write').innerText, title: document.title, items: document.querySelectorAll('.birthday-autumn-stage .birthday-item').length })");
-    if (bdInvite.brand !== '岁时' || bdInvite.cta.indexOf('写一封生日祝福') === -1 || bdInvite.title.indexOf('岁时') === -1 || bdInvite.items < 10) throw new Error('birthday autumn invite mismatch: ' + JSON.stringify(bdInvite));
+    if (bdInvite.brand !== '岁时' || bdInvite.cta.indexOf('写一封生日祝福') === -1 || bdInvite.title.indexOf('岁时') === -1 || bdInvite.items !== 0) throw new Error('birthday autumn invite mismatch: ' + JSON.stringify(bdInvite));
     await bdGuest.page.screenshot('guest-invite-birthday-autumn.png');
+    // Only real letters are hung: empty stages stay empty, and ornaments are isolated by season.
+    await bdGuest.page.eval("document.querySelector('#invite-write').click(); true");
+    await bdGuest.page.waitFor("location.hash === '#/write' && document.querySelector('#write-form')", 'birthday write page from invite');
+    await bdGuest.page.waitFor("document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'autumn' && document.querySelector('.birthday-autumn-stage')", 'birthday write keeps autumn');
+    const autumnChoices = await bdGuest.page.eval("Array.from(document.querySelectorAll('input[name=\"ornament\"]')).map(i => i.value)");
+    if (autumnChoices.length < 4 || autumnChoices.some(v => v.indexOf('ginkgo-') !== 0)) throw new Error('autumn ornament choices tried to leak: ' + JSON.stringify(autumnChoices));
+    await bdGuest.page.eval(setValueScript('#write-name', '秋客'));
+    await bdGuest.page.eval(setValueScript('#write-text', '生日快乐，愿秋风把好消息都吹给你。'));
+    await bdGuest.page.eval("document.querySelector('#write-form').requestSubmit(); true");
+    await bdGuest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('.form-actions [data-action=open-seal-draft]')", 'birthday autumn draft saved');
+    await bdGuest.page.eval("document.querySelector('.form-actions [data-action=\"open-seal-draft\"]').click(); true");
+    await bdGuest.page.waitFor("document.querySelector('#seal-draft-form')", 'birthday seal modal');
+    await bdGuest.page.eval(setValueScript('#seal-draft-invite', bdInviteUrl));
+    await bdGuest.page.eval("document.querySelector('#seal-draft-form').requestSubmit(); true");
+    await bdGuest.page.waitFor("location.hash.startsWith('#/result/') && document.querySelector('#result-field')", 'birthday result page', 20000);
+    const bdField = await bdGuest.page.eval("document.querySelector('#result-field').value");
+    await bdGuest.page.screenshot('guest-result-birthday-autumn.png');
+    // Opening the QR deep link on the owner's browser should show the import confirmation.
+    await bd.page.eval("location.hash = '#/import/' + encodeURIComponent(arguments[0]); true".replace("arguments[0]", JSON.stringify(bdField)));
+    await bd.page.waitFor("location.hash.indexOf('#/tree/') === 0 && document.querySelector('.confirm-letter [data-action=\"confirm-import\"]')", 'deep link import confirmation', 20000);
+    await bd.page.eval("document.querySelector('[data-action=\"confirm-import\"]').click(); true");
+    await bd.page.waitFor("document.querySelectorAll('.birthday-autumn-stage .birthday-item').length === 1", 'one real autumn letter on stage', 20000);
+    const bdAutumnLetter = await bd.page.eval("(() => { const n = document.querySelector('.birthday-autumn-stage .birthday-item'); return { cls: n.className, deco: document.querySelectorAll('.autumn-deco').length }; })()");
+    if (!/orn-ginkgo-(gold|amber|jade|pale)/.test(bdAutumnLetter.cls) || bdAutumnLetter.deco !== 0) throw new Error('autumn letter stage mismatch: ' + JSON.stringify(bdAutumnLetter));
+    await bd.page.screenshot('owner-tree-birthday-autumn-letter.png');
+    // Spring stage: deterministic per-letter randomness, butterflies only, never pre-hung.
+    const springCheck = await bd.page.eval("(() => { const theme = window.ShuxiaThemes.get('birthday', 'spring'); const items = [{ id: 'seed-letter-a', treeId: 't', name: 'A', ornament: 'butterfly-pink', sealed: false }, { id: 'seed-letter-b', treeId: 't', name: 'B', ornament: 'butterfly-gold', sealed: false }]; const a = window.ShuxiaSpringStage.render(items, theme); const b = window.ShuxiaSpringStage.render(items, theme); const d = document.createElement('div'); d.innerHTML = a; const nodes = Array.from(d.querySelectorAll('.birthday-item')); return { same: a === b, count: nodes.length, deco: d.querySelectorAll('.spring-deco').length, classes: nodes.map(n => n.className), pos: nodes.map(n => n.style.getPropertyValue('--x') + ',' + n.style.getPropertyValue('--y') + ',' + n.style.getPropertyValue('--r')) }; })()");
+    if (!springCheck.same || springCheck.count !== 2 || springCheck.deco !== 0 || springCheck.classes.some(c => !/orn-butterfly-(pink|blue|gold|white)/.test(c)) || springCheck.pos[0] === springCheck.pos[1]) throw new Error('spring random stage mismatch: ' + JSON.stringify(springCheck));
     ok('birthday template: spring and autumn styles switch independently, and invite preserves birthday style');
 
     const allErrors = [...owner.page.errors, ...guest.page.errors, ...writer.page.errors, ...restore.page.errors, ...ny.page.errors, ...nyGuest.page.errors, ...bd.page.errors, ...bdGuest.page.errors].filter((e) => !e.includes('favicon'));

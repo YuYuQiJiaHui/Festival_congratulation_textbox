@@ -129,12 +129,19 @@
       });
       cables.push('<path class="lantern-cable" d="M' + x1.toFixed(1) + ' ' + cy.toFixed(1) + ' Q200 ' + (cy + sag * 2).toFixed(1) + ' ' + x2.toFixed(1) + ' ' + cy.toFixed(1) + '"/>');
       // A fine thread from the actual cable point to the top of each lantern.
+      // The quadratic curve is parameterized by t so x = 200 + half * (2t - 1).
+      // Lanterns scale around 18% from their top (see .lantern-item); account
+      // for the non-square 4:5 stage and that transform-origin so the thread
+      // lands exactly on the cap.
       (entries || []).forEach(function (entry) {
         if (entry.row !== s.row) return;
         var x = Math.max(x1, Math.min(x2, entry.x));
-        var t = 0.5 - (x - 200) / (2 * s.half);
+        var t = 0.5 + (x - 200) / (2 * s.half);
+        if (t < 0 || t > 1) return;
         var y1 = cy + 4 * sag * t * (1 - t);
-        var y2 = entry.y - entry.width * 2.77778 + 0.4;
+        var height = entry.width * 5.77778;
+        var scale = entry.scale || 1;
+        var y2 = entry.y - height / 2 + height * 0.18 * (1 - scale) + 0.5;
         if (y2 > y1 + 1) threads.push('<path class="lantern-thread" d="M' + x.toFixed(1) + ' ' + y1.toFixed(1) + ' V' + y2.toFixed(1) + '"/>');
       });
     });
@@ -194,19 +201,6 @@
     }
     var pieceHtml = [];
     var entryList = [];
-    // Decorative lanterns for every unoccupied slot, sorted far -> near.
-    SLOTS.forEach(function (s) {
-      var key = s.row + ':' + s.col;
-      if (occupied[key]) return;
-      var skin = SKINS[s.row === 0 ? 'star' : (s.row % 2 ? 'lantern' : 'sky')];
-      entryList.push({ row: s.row, x: s.x, y: s.y, width: s.width });
-      pieceHtml.push({
-        depth: s.depth,
-        html: '<span class="lantern-item lantern-deco depth-' + depthClass(s.depth) + '" aria-hidden="true" ' +
-          'style="--x:' + (s.x / 4).toFixed(2) + '%;--y:' + (s.y / 5.2).toFixed(2) + '%;--w:' + s.width.toFixed(1) + '%;--s:' + s.scale.toFixed(2) + ';--sway:' + s.sway.toFixed(2) + 'px">' +
-          lanternSvg(skin) + '</span>'
-      });
-    });
     items.forEach(function (item) {
       var e = item.__lanternEntry;
       delete item.__lanternEntry;
@@ -215,7 +209,7 @@
       var name = item.name || '匿名朋友';
       var label = item.sealed ? '一盏还封着的灯，来自 ' + name + '，点击查看' : name + ' 的灯，点击拆开';
       var w = s.width + Math.min(1.5, (e.x - s.x) * 0.02);
-      entryList.push({ row: s.row, x: e.x, y: e.y, width: w });
+      entryList.push({ row: s.row, x: e.x, y: e.y, width: w, scale: s.scale });
       pieceHtml.push({
         depth: s.depth + 0.01,
         html: '<button type="button" class="lantern-item lantern-trigger orn-' + skin.id + (item.sealed ? ' is-sealed' : '') + ' depth-' + depthClass(s.depth) + '" ' +

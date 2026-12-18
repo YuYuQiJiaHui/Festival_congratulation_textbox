@@ -35,7 +35,15 @@
     { id: 'lantern', label: '红灯笼' },
     { id: 'sky', label: '孔明灯' },
     { id: 'flower', label: '小花' },
-    { id: 'leaf', label: '枫叶' }
+    { id: 'leaf', label: '枫叶' },
+    { id: 'butterfly-pink', label: '粉蝶' },
+    { id: 'butterfly-blue', label: '蓝蝶' },
+    { id: 'butterfly-gold', label: '金蝶' },
+    { id: 'butterfly-white', label: '白蝶' },
+    { id: 'ginkgo-gold', label: '金杏叶' },
+    { id: 'ginkgo-amber', label: '蜜杏叶' },
+    { id: 'ginkgo-jade', label: '青杏叶' },
+    { id: 'ginkgo-pale', label: '淡杏叶' }
   ];
   var ORNAMENT_IDS = ORNAMENTS.map(function (o) { return o.id; });
 

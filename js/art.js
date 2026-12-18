@@ -1083,7 +1083,7 @@
     // --- QR seal / footer ---
     var qrSize = layout.qrSize;
     var qy = layout.qrY;
-    drawQrPanel(ctx, data.field, ix, qy, qrSize, { scale: S }, pal);
+    drawQrPanel(ctx, data.qrText || data.field, ix, qy, qrSize, { scale: S }, pal);
     var fx = ix + qrSize + 38;
     ctx.save();
     ctx.textBaseline = 'middle';

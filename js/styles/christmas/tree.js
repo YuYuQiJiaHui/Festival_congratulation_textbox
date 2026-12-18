@@ -120,36 +120,23 @@
     function ornStyle(x, y) {
       return '--x:' + (x / 4).toFixed(2) + '%;--y:' + (y / 5.2).toFixed(2) + '%';
     }
-    var hasItems = Array.isArray(items) && items.length > 0;
-    if (!hasItems) {
-      var decoIds = (Array.isArray(tree.decorIds) && tree.decorIds.length) ? tree.decorIds : fallback.decorIds;
-      var decoSlots = (Array.isArray(tree.decorSlots) && tree.decorSlots.length) ? tree.decorSlots : fallback.decorSlots;
-      for (var d = 0; d < Math.min(decoIds.length, decoSlots.length); d++) {
-        var s = slots[decoSlots[d]] || slots[0];
-        if (!s) break;
-        var dSize = d % 2 ? 'small' : '';
-        addString(s[0], s[1], dSize);
-        ornaments += '<span class="ornament deco' + (dSize ? ' small' : '') + '" style="' + ornStyle(s[0], s[1]) + '">' +
-          ornSvg(decoIds[d], '', theme) + '</span>';
-      }
-    } else {
-      var orderLen = itemOrder.length || slots.length || 1;
-      items.forEach(function (item, index) {
-        var slot = slots[itemOrder[index % orderLen]] || slots[0] || [200, 386];
-        var cycle = Math.floor(index / orderLen);
-        var x = slot[0] + (cycle > 0 ? ((cycle % 2 === 0 ? 1 : -1) * 8 * cycle) : 0);
-        var y = slot[1] + (cycle > 0 ? Math.min(14, 5 * cycle) : 0);
-        x = Math.max(38, Math.min(362, x));
-        y = Math.max(92, Math.min(460, y));
-        var size = index >= 24 ? 'tiny' : (items.length > 12 ? 'small' : '');
-        addString(x, y, size);
-        var name = item.name || '匿名朋友';
-        var label = item.sealed ? '一封还封着的信，来自 ' + name + '，点击查看' : name + ' 的信，点击拆开';
-        ornaments += '<button type="button" class="ornament' + (item.sealed ? ' is-sealed' : '') + (size ? ' ' + size : '') + '" style="' + ornStyle(x, y) + '" ' +
-          'data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" ' +
-          'aria-label="' + esc(label) + '">' + ornSvg(item.ornament, '', theme) + '</button>';
-      });
-    }
+    items = Array.isArray(items) ? items : [];
+    var orderLen = itemOrder.length || slots.length || 1;
+    items.forEach(function (item, index) {
+      var slot = slots[itemOrder[index % orderLen]] || slots[0] || [200, 386];
+      var cycle = Math.floor(index / orderLen);
+      var x = slot[0] + (cycle > 0 ? ((cycle % 2 === 0 ? 1 : -1) * 8 * cycle) : 0);
+      var y = slot[1] + (cycle > 0 ? Math.min(14, 5 * cycle) : 0);
+      x = Math.max(38, Math.min(362, x));
+      y = Math.max(92, Math.min(460, y));
+      var size = index >= 24 ? 'tiny' : (items.length > 12 ? 'small' : '');
+      addString(x, y, size);
+      var name = item.name || '匿名朋友';
+      var label = item.sealed ? '一封还封着的信，来自 ' + name + '，点击查看' : name + ' 的信，点击拆开';
+      ornaments += '<button type="button" class="ornament' + (item.sealed ? ' is-sealed' : '') + (size ? ' ' + size : '') + '" style="' + ornStyle(x, y) + '" ' +
+        'data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" ' +
+        'aria-label="' + esc(label) + '">' + ornSvg(item.ornament, '', theme) + '</button>';
+    });
     var stringHtml = strings.length ? '<svg class="tree-strings" viewBox="0 0 400 520" aria-hidden="true">' + strings.join('') + '</svg>' : '';
     return '<div class="tree-stage">' + treeSvgHtml(theme) + stringHtml + ornaments + '</div>';
   }

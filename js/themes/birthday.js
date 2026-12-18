@@ -58,6 +58,7 @@
     time: { defaultReveal: { immediate: true, month: 1, day: 1, hour: 0, minute: 0 } },
     assetsRoot: 'assets/themes/birthday/',
     icons: { mark: 'flower', object: 'flower', favicon: 'assets/themes/birthday/spring/favicon.svg' },
+    ornaments: ['butterfly-pink', 'butterfly-blue', 'butterfly-gold', 'butterfly-white'],
     audio: {
       enabled: false, src: '', type: '', loop: true, volume: 0.35, fadeMs: 600,
       title: '岁时 · 生日', credit: '', license: ''
@@ -117,7 +118,7 @@
         description: '蓝天、风筝、春日花海和飞舞的蝴蝶',
         stage: 'birthday-spring',
         icons: { mark: 'flower', object: 'flower', favicon: 'assets/themes/birthday/spring/favicon.svg' },
-        ornaments: ['flower', 'star', 'envelope', 'candy', 'moon', 'snowflake', 'ball'],
+        ornaments: ['butterfly-pink', 'butterfly-blue', 'butterfly-gold', 'butterfly-white'],
         snow: {
           enabled: true,
           opacity: 0.44,
@@ -174,7 +175,7 @@
         description: '银杏树从右侧长出，金色叶子铺满顶部',
         stage: 'birthday-autumn',
         icons: { mark: 'leaf', object: 'leaf', favicon: 'assets/themes/birthday/autumn/favicon.svg' },
-        ornaments: ['leaf', 'star', 'envelope', 'candy', 'moon', 'snowflake', 'ball', 'bell'],
+        ornaments: ['ginkgo-gold', 'ginkgo-amber', 'ginkgo-jade', 'ginkgo-pale'],
         tokens: {
           '--bg': '#f7efe2',
           '--bg-2': '#efe2cf',
