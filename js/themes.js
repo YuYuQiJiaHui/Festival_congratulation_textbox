@@ -257,7 +257,10 @@
     var theme = resolve(themeId, styleId);
     return theme ? clone(theme.audio) : null;
   }
-  function has(id) { return !!themeOrDefault(id); }
+  function has(id) {
+    var key = String(id == null ? '' : id).trim().toLowerCase();
+    return ID_PATTERN.test(key) && Object.prototype.hasOwnProperty.call(registry, key);
+  }
 
   root.ShuxiaThemes = {
     DEFAULT_ID: DEFAULT_ID,

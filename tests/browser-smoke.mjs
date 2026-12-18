@@ -118,7 +118,9 @@ class Page {
       } catch (error) { last = error.message; }
       await sleep(120);
     }
-    throw new Error('[' + this.label + '] timeout waiting for ' + label + ' (last=' + last + ')');
+    let excerpt = '';
+    try { excerpt = await this.eval("(document.body && document.body.innerText || '').slice(0, 240)"); } catch { /* ignore */ }
+    throw new Error('[' + this.label + '] timeout waiting for ' + label + ' (last=' + last + ') errors=' + this.errors.join(' | ') + ' body=' + excerpt);
   }
   async navigate(url) {
     await this.cdp.send('Page.navigate', { url });
@@ -228,6 +230,9 @@ async function run() {
     const sceneState = await owner.page.eval("(() => { const host = document.getElementById('scene-bg'); const hero = document.querySelector('.hero'); const imgs = Array.from(document.querySelectorAll('#scene-bg img, .hero-deco img')); const snow = (window.ShuxiaThemes && window.ShuxiaThemes.current().snow) || {}; return { hasScene: !!host && host.querySelectorAll('.scene-asset').length >= 6, hasApi: !!(window.ShuxiaScene && window.ShuxiaScene.heroDecor), heroScene: !!hero && hero.classList.contains('hero-scene') && !hero.classList.contains('glass'), heroDeco: document.querySelectorAll('.hero-deco-asset').length >= 2, localAssets: imgs.length >= 4 && imgs.every(function (i) { return i.getAttribute('src').indexOf('assets/themes/christmas/') === 0; }), loaded: imgs.every(function (i) { return i.complete; }), btnScene: document.querySelectorAll('.hero-actions .btn-scene').length >= 3, treeBase: document.querySelectorAll('.tree-svg rect').length >= 3, snowCanvas: !!document.getElementById('snow'), snowParams: snow.enabled === true && snow.densityScale === 1 && snow.speedScale === 1 && getComputedStyle(document.documentElement).getPropertyValue('--snow-opacity').trim() === '0.86' }; })()");
     if (!sceneState.hasScene || !sceneState.hasApi || !sceneState.heroScene || !sceneState.heroDeco || !sceneState.localAssets || !sceneState.loaded || !sceneState.btnScene || !sceneState.treeBase || !sceneState.snowCanvas || !sceneState.snowParams) throw new Error('theme scene state wrong: ' + JSON.stringify(sceneState));
     ok('scene + hero decorations + scene buttons + snow params render from local assets');
+    const lazyHome = await owner.page.eval("(() => { const scripts = Array.from(document.querySelectorAll('script[src]')).map(function (s) { return s.getAttribute('src'); }); const styles = Array.from(document.querySelectorAll('link[rel=stylesheet]')).map(function (l) { return l.getAttribute('href'); }); return { qrcode: typeof window.qrcode, jsqr: typeof window.jsQR, qrScripts: scripts.filter(function (s) { return /^vendor\\//.test(s); }), themeScripts: scripts.filter(function (s) { return /^js\\/(themes|styles)\\//.test(s); }).sort(), themeStyles: styles.filter(function (s) { return s === 'styles/tree.css' || /^styles\\/themes\\//.test(s); }), newyearLoaded: window.ShuxiaThemes.has('newyear'), birthdayLoaded: window.ShuxiaThemes.has('birthday'), loader: !!window.ShuxiaThemeLoader }; })()");
+    if (lazyHome.qrcode !== 'undefined' || lazyHome.jsqr !== 'undefined' || lazyHome.qrScripts.length !== 0 || lazyHome.newyearLoaded || lazyHome.birthdayLoaded || !lazyHome.loader || lazyHome.themeScripts.join(',') !== 'js/styles/christmas/tree.js,js/themes/christmas.js' || lazyHome.themeStyles.join(',') !== 'styles/tree.css') throw new Error('first paint lazy state wrong: ' + JSON.stringify(lazyHome));
+    ok('first paint loads only the current theme; theme and QR scripts are lazy');
     await owner.page.screenshot('owner-home.png');
 
     // Create tree
@@ -254,6 +259,9 @@ async function run() {
     const invitePosterOk = await owner.page.eval("(() => { const img = document.querySelector('.poster-frame img'); return !!img && img.src.startsWith('data:image/png;base64,') && img.src.length > 20000; })()");
     if (!invitePosterOk) throw new Error('invite poster missing');
     ok('invite link + poster generated (themeId: ' + inviteThemeId + ')');
+    const lazyEncoder = await owner.page.eval("({ qrcode: typeof window.qrcode, jsqr: typeof window.jsQR, scripts: Array.from(document.querySelectorAll('script[src]')).map(function (s) { return s.getAttribute('src'); }).filter(function (s) { return /^vendor\\//.test(s); }) })");
+    if (lazyEncoder.qrcode !== 'function' || lazyEncoder.jsqr !== 'undefined' || lazyEncoder.scripts.length !== 1 || lazyEncoder.scripts[0] !== 'vendor/qrcode.js') throw new Error('QR encoder lazy load state wrong: ' + JSON.stringify(lazyEncoder));
+    ok('QR encoder vendor loads on demand when a poster is generated');
     await owner.page.eval("document.querySelector('.modal-close').click(); true");
     await owner.page.waitFor("document.querySelector('#modal-root').hidden", 'invite modal closed');
 
@@ -386,6 +394,9 @@ async function run() {
     const sealedCard = await owner.page.eval("document.querySelector('.letter-card .letter-sealed')?.textContent || ''");
     if (!sealedCard.includes('还封着')) throw new Error('first letter should be sealed on tree: ' + sealedCard);
     ok('QR image import -> sealed confirm -> tree has 1 sealed letter');
+    const lazyDecoder = await owner.page.eval("({ jsqr: typeof window.jsQR, scripts: Array.from(document.querySelectorAll('script[src]')).map(function (s) { return s.getAttribute('src'); }).filter(function (s) { return /^vendor\\//.test(s); }) })");
+    if (lazyDecoder.jsqr !== 'function' || !lazyDecoder.scripts.includes('vendor/jsQR.js') || !lazyDecoder.scripts.includes('vendor/qrcode.js')) throw new Error('QR decoder lazy load state wrong: ' + JSON.stringify(lazyDecoder));
+    ok('QR decoder vendor loads on demand when an image is imported');
 
     // Second letter via field: write, save, then seal with pasted invite
     await guest.page.eval("document.querySelector('a[href=\"#/write\"]').click(); true");
@@ -571,8 +582,13 @@ async function run() {
     await ny.page.waitFor("document.querySelector('[data-action=\"open-create\"]')", 'newyear home');
     const defaultHomeIcon = await ny.page.eval("(document.querySelector('[data-action=\"open-create\"] .btn-icon') || {}).getAttribute ? document.querySelector('[data-action=\"open-create\"] .btn-icon').getAttribute('data-icon') : null");
     if (defaultHomeIcon !== 'tree') throw new Error('default home primary icon mismatch: ' + defaultHomeIcon);
+    const lazyBeforeGallery = await ny.page.eval("({ newyear: window.ShuxiaThemes.has('newyear'), birthday: window.ShuxiaThemes.has('birthday'), qrcode: typeof window.qrcode, jsqr: typeof window.jsQR })");
+    if (lazyBeforeGallery.newyear || lazyBeforeGallery.birthday || lazyBeforeGallery.qrcode !== 'undefined' || lazyBeforeGallery.jsqr !== 'undefined') throw new Error('unused themes loaded before gallery: ' + JSON.stringify(lazyBeforeGallery));
     await ny.page.eval("document.querySelector('.brand').click(); true");
     await ny.page.waitFor("document.querySelector('.theme-gallery-card')", 'site theme gallery');
+    const lazyGallery = await ny.page.eval("(() => { const hrefs = Array.from(document.querySelectorAll('link[rel=stylesheet]')).map(function (l) { return l.getAttribute('href'); }); return { newyear: window.ShuxiaThemes.has('newyear'), birthday: window.ShuxiaThemes.has('birthday'), newyearStyle: window.ShuxiaThemeLoader.isStyleLoaded('newyear', 'lantern'), birthdaySpring: window.ShuxiaThemeLoader.isStyleLoaded('birthday', 'spring'), birthdayAutumn: window.ShuxiaThemeLoader.isStyleLoaded('birthday', 'autumn'), css: ['styles/tree.css', 'styles/themes/newyear.css', 'styles/themes/birthday.css'].every(function (h) { return hrefs.indexOf(h) !== -1; }) }; })()");
+    if (!lazyGallery.newyear || !lazyGallery.birthday || !lazyGallery.newyearStyle || !lazyGallery.birthdaySpring || !lazyGallery.birthdayAutumn || !lazyGallery.css) throw new Error('theme gallery lazy load state wrong: ' + JSON.stringify(lazyGallery));
+    ok('theme gallery opens: all themes, styles and theme CSS load on demand');
     const galleryState = await ny.page.eval("({ count: document.querySelectorAll('.theme-gallery-card').length, hasNewyear: !!document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"newyear\"]'), previewStages: document.querySelectorAll('.theme-gallery-stage .tree-stage, .theme-gallery-stage .lantern-stage').length, hash: location.hash })");
     if (galleryState.count < 2 || !galleryState.hasNewyear || galleryState.previewStages < 2) throw new Error('site theme gallery mismatch: ' + JSON.stringify(galleryState));
     await ny.page.screenshot('theme-picker.png');
@@ -606,6 +622,8 @@ async function run() {
     contexts.push(nyGuest);
     await nyGuest.page.navigate(nyInviteUrl);
     await nyGuest.page.waitFor("document.documentElement.getAttribute('data-theme') === 'newyear' && document.querySelector('.lantern-stage') && document.querySelector('#invite-write')", 'newyear invite page', 20000);
+    const nyGuestLazy = await nyGuest.page.eval("({ newyear: window.ShuxiaThemes.has('newyear'), birthday: window.ShuxiaThemes.has('birthday'), qrcode: typeof window.qrcode, jsqr: typeof window.jsQR })");
+    if (!nyGuestLazy.newyear || nyGuestLazy.birthday || nyGuestLazy.qrcode !== 'undefined' || nyGuestLazy.jsqr !== 'undefined') throw new Error('newyear invite loaded unused themes/QR: ' + JSON.stringify(nyGuestLazy));
     const nyInviteState = await nyGuest.page.eval("({ brand: document.querySelector('.brand-cn').innerText, cta: document.querySelector('#invite-write').innerText, title: document.title })");
     if (nyInviteState.brand !== '灯河' || nyInviteState.cta.indexOf('写一封') === -1) throw new Error('newyear invite state mismatch: ' + JSON.stringify(nyInviteState));
     await nyGuest.page.screenshot('guest-invite-newyear-mobile.png');
@@ -670,6 +688,7 @@ async function run() {
     await bd.page.screenshot('theme-picker-birthday.png');
     await bd.page.eval("document.querySelector('[data-action=\"pick-site-theme\"][data-theme-id=\"birthday\"][data-style-id=\"spring\"]').click(); true");
     await bd.page.waitFor("document.querySelector('#modal-root').hidden && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'spring' && document.querySelector('.birthday-spring-stage') && document.querySelector('.brand-cn').innerText === '岁时'", 'home switched to birthday spring', 15000);
+    await bd.page.waitFor("Array.from(document.querySelectorAll('.hero-deco img')).every(i => i.complete && i.naturalWidth > 0)", 'birthday hero art loaded', 15000);
     const bdSpringHome = await bd.page.eval("({ brand: document.querySelector('.brand-cn').innerText, title: document.title, homeText: document.querySelector('.hero-copy h1').innerText, icon: document.querySelector('.brand-mark').getAttribute('data-icon'), favicon: document.querySelector('#site-favicon').getAttribute('href'), items: document.querySelectorAll('.birthday-spring-stage .birthday-item').length, decoImgs: Array.from(document.querySelectorAll('.hero-deco img')).map(i => i.getAttribute('src') + ':' + (i.complete && i.naturalWidth > 0)), treeStage: document.querySelectorAll('.tree-stage, .lantern-stage').length })");
     if (bdSpringHome.brand !== '岁时' || bdSpringHome.homeText.indexOf('春天') === -1 || bdSpringHome.icon !== 'flower' || !bdSpringHome.favicon.endsWith('assets/themes/birthday/spring/favicon.svg') || bdSpringHome.items !== 0 || bdSpringHome.decoImgs.length < 3 || bdSpringHome.decoImgs.some(s => s.endsWith(':false')) || bdSpringHome.treeStage !== 0 || bdSpringHome.title.indexOf('岁时') === -1) throw new Error('birthday spring home mismatch: ' + JSON.stringify(bdSpringHome));
     await bd.page.screenshot('owner-home-birthday-spring.png');

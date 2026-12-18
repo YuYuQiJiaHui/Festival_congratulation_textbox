@@ -263,8 +263,35 @@
     ctx.fillRect(cx - height * 0.035, baseY, height * 0.07, height * 0.10);
     ctx.restore();
   }
+  var qrScriptPromises = Object.create(null);
+  function ensureVendor(src, globalName) {
+    if (typeof root[globalName] === 'function') return Promise.resolve();
+    if (qrScriptPromises[src]) return qrScriptPromises[src];
+    qrScriptPromises[src] = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = function () {
+        if (typeof root[globalName] !== 'function') {
+          delete qrScriptPromises[src];
+          reject(new Error('二维码组件没有正确加载。'));
+          return;
+        }
+        resolve();
+      };
+      script.onerror = function () {
+        delete qrScriptPromises[src];
+        reject(new Error('二维码组件加载失败，请检查网络后重试。'));
+      };
+      document.head.appendChild(script);
+    });
+    return qrScriptPromises[src];
+  }
+  function ensureQrEncoder() { return ensureVendor('vendor/qrcode.js', 'qrcode'); }
+  function ensureQrDecoder() { return ensureVendor('vendor/jsQR.js', 'jsQR'); }
   function drawQrPanel(ctx, text, x, y, size, opts, pal) {
     pal = pal || DEFAULT_PALETTE;
+    if (typeof root.qrcode !== 'function') throw new Error('二维码组件没有加载。');
     ctx.save();
     roundRect(ctx, x, y, size, size, 30);
     ctx.fillStyle = pal.qrBg;
@@ -976,6 +1003,7 @@
   }
   async function makeMessageCard(data) {
     data = data || {};
+    await ensureQrEncoder();
     var card = normalizeCard(data.card);
     var layout = cardLayout(card);
     var pal = resolvePalette({ card: card, themeId: data.themeId, styleId: data.styleId });
@@ -1106,8 +1134,9 @@
     return c;
   }
 
-  function makeInvitePoster(data) {
+  async function makeInvitePoster(data) {
     data = data || {};
+    await ensureQrEncoder();
     var pal = resolvePalette(data);
     var theme = resolveTheme(data);
     var copy = (theme && theme.copy) || {};
@@ -1148,8 +1177,9 @@
     return c;
   }
 
-  function makePromoPoster(data) {
+  async function makePromoPoster(data) {
     data = data || {};
+    await ensureQrEncoder();
     var pal = resolvePalette(data);
     var theme = resolveTheme(data);
     var copy = (theme && theme.copy) || {};
@@ -1257,6 +1287,7 @@
     if (!file) throw new Error('没有选择图片。');
     if (file.size > 25 * 1024 * 1024) throw new Error('图片太大（超过 25MB），请压缩或截屏后再试。');
     var source = await loadImage(file);
+    await ensureQrDecoder();
     var sw = source.width || source.naturalWidth;
     var sh = source.height || source.naturalHeight;
     if (!sw || !sh) throw new Error('图片尺寸读不出来。');

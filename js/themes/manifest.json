@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "defaultTheme": "christmas",
+  "themes": [
+    {
+      "id": "christmas",
+      "entry": "js/themes/christmas.js",
+      "css": ["styles/tree.css"],
+      "defaultStyle": "tree",
+      "styles": [
+        { "id": "tree", "entry": "js/styles/christmas/tree.js", "css": [] }
+      ]
+    },
+    {
+      "id": "newyear",
+      "entry": "js/themes/newyear.js",
+      "css": ["styles/themes/newyear.css"],
+      "defaultStyle": "lantern",
+      "styles": [
+        { "id": "lantern", "entry": "js/styles/newyear/lantern.js", "css": [] }
+      ]
+    },
+    {
+      "id": "birthday",
+      "entry": "js/themes/birthday.js",
+      "css": ["styles/themes/birthday.css"],
+      "defaultStyle": "spring",
+      "styles": [
+        { "id": "spring", "entry": "js/styles/birthday/spring.js", "css": [] },
+        { "id": "autumn", "entry": "js/styles/birthday/autumn.js", "css": [] }
+      ]
+    }
+  ]
+}

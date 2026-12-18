@@ -15,10 +15,11 @@
   var Store = window.ShuxiaStore;
   var Art = window.ShuxiaArt;
   var Themes = window.ShuxiaThemes;
+  var ThemeLoader = window.ShuxiaThemeLoader;
   var Scene = window.ShuxiaScene;
   var Stages = window.ShuxiaStages;
 
-  if (!Core || !Store || !Art || !Themes || !Scene || !Stages) {
+  if (!Core || !Store || !Art || !Themes || !ThemeLoader || !Scene || !Stages) {
     if (appEl) appEl.innerHTML = '<section class="view-error glass"><h1>脚本没有完整加载</h1><p>请刷新页面；如果仍然失败，请确认所有 js 与 vendor 文件都已随站点一起部署。</p></section>';
     return;
   }
@@ -128,20 +129,25 @@
     return Core.defaultRevealTime(now == null ? Date.now() : now, rule);
   }
   var SITE_THEME_KEY = 'wishbox_site_theme_v1';
-  function getSiteThemeSelection() {
+  function readSiteThemeSelection() {
     var themeId = Themes.DEFAULT_ID;
-    var styleId = Themes.normalizeStyleId(themeId, '');
+    var styleId = '';
     try {
       var saved = JSON.parse(window.localStorage.getItem(SITE_THEME_KEY) || 'null');
       if (saved && typeof saved === 'object') {
-        var theme = Themes.get(Themes.normalizeId(saved.themeId));
-        if (theme) {
-          themeId = theme.id;
-          styleId = Themes.normalizeStyleId(theme.id, saved.styleId);
-        }
+        themeId = Themes.normalizeId(saved.themeId);
+        styleId = typeof saved.styleId === 'string' ? saved.styleId : '';
       }
     } catch (e) { /* storage unavailable: fall back to default */ }
     return { themeId: themeId, styleId: styleId };
+  }
+  async function ensureSiteTheme() {
+    var raw = readSiteThemeSelection();
+    var resolved = await ThemeLoader.ensureTheme(raw.themeId, raw.styleId);
+    return Themes.apply(resolved.themeId, resolved.styleId);
+  }
+  function getSiteThemeSelection() {
+    return readSiteThemeSelection();
   }
   function saveSiteThemeSelection(themeId, styleId) {
     try {
@@ -634,7 +640,8 @@
   // ---------------------------------------------------------------------------
   async function routeHome(seq) {
     try { window.sessionStorage.removeItem('shuxia_invite_hint_v1'); } catch (e) { /* ignore */ }
-    var theme = applySiteTheme();
+    var theme = await ensureSiteTheme();
+    if (seq !== routeSeq) return;
     applyChrome(theme);
     var cp = theme.copy || {};
     var brandLink = document.querySelector('.brand');
@@ -722,7 +729,8 @@
     var field = fieldFromScanText(fieldRaw);
     var trees = await Store.getAllTrees();
     if (seq !== routeSeq) return;
-    var fallbackTheme = applySiteTheme();
+    var fallbackTheme = await ensureSiteTheme();
+    if (seq !== routeSeq) return;
     applyChrome(fallbackTheme);
     var fw = themeWords();
     if (!trees.length) {
@@ -759,7 +767,9 @@
   async function routeTree(seq, id) {
     var tree = await Store.getTree(id);
     if (seq !== routeSeq) return;
-    var theme = Themes.apply(tree ? tree.themeId : Themes.DEFAULT_ID, tree ? tree.styleId : '');
+    var resolved = await ThemeLoader.ensureTheme(tree ? tree.themeId : Themes.DEFAULT_ID, tree ? tree.styleId : '');
+    if (seq !== routeSeq) return;
+    var theme = Themes.apply(resolved.themeId, resolved.styleId);
     if (tree) { tree.themeId = theme.id; tree.styleId = theme.styleId; }
     applyChrome(theme);
     var cp = (theme && theme.copy) || {};
@@ -858,7 +868,9 @@
     try { invite = await Core.parseInviteToken(token); }
     catch (e) { if (seq !== routeSeq) return; appEl.innerHTML = errorView('邀请链接打不开', errMsg(e) + ' 请让' + themeWords().owner + '重新发一次邀请链接或海报。'); return; }
     if (seq !== routeSeq) return;
-    var theme = Themes.apply(invite.themeId, invite.styleId);
+    var ensured = await ThemeLoader.ensureTheme(invite.themeId, invite.styleId);
+    if (seq !== routeSeq) return;
+    var theme = Themes.apply(ensured.themeId, ensured.styleId);
     applyChrome(theme);
     var cp = (theme && theme.copy) || {};
     document.title = (cp.inviteTitlePrefix || '给 @') + invite.ownerName + (cp.inviteTitleSuffix || ' 的树') + ' · ' + (cp.brand || '树下');
@@ -1428,7 +1440,9 @@
       }
     } catch (e) { /* ignore stale hint */ }
     if (seq !== routeSeq) return;
-    var theme = Themes.apply(writeThemeId, writeStyleId);
+    var ensuredWrite = await ThemeLoader.ensureTheme(writeThemeId, writeStyleId);
+    if (seq !== routeSeq) return;
+    var theme = Themes.apply(ensuredWrite.themeId, ensuredWrite.styleId);
     applyChrome(theme);
     var cp = theme.copy || {};
     var w = themeWords();
@@ -1672,13 +1686,16 @@
     var rec = records.find(function (r) { return r.id === id; });
     if (seq !== routeSeq) return;
     if (!rec) {
-      var fallbackTheme = applySiteTheme();
+      var fallbackTheme = await ensureSiteTheme();
+      if (seq !== routeSeq) return;
       applyChrome(fallbackTheme);
       document.title = '找不到这封信 · ' + ((fallbackTheme.copy && fallbackTheme.copy.brand) || '树下');
       appEl.innerHTML = errorView('找不到这封信', '它可能只存在于另一台设备的寄件箱里。让朋友重新写一封，或回到你的树。');
       return;
     }
-    var theme = Themes.apply(rec.themeId, rec.styleId);
+    var ensuredResult = await ThemeLoader.ensureTheme(rec.themeId, rec.styleId);
+    if (seq !== routeSeq) return;
+    var theme = Themes.apply(ensuredResult.themeId, ensuredResult.styleId);
     applyChrome(theme);
     var cp = (theme && theme.copy) || {};
     var w = themeWords();
@@ -1762,7 +1779,9 @@
       }
     } catch (e) { /* ignore */ }
     if (seq !== routeSeq) return;
-    var theme = Themes.apply(selection.themeId, selection.styleId);
+    var ensuredOutbox = await ThemeLoader.ensureTheme(selection.themeId, selection.styleId);
+    if (seq !== routeSeq) return;
+    var theme = Themes.apply(ensuredOutbox.themeId, ensuredOutbox.styleId);
     applyChrome(theme);
     var w = themeWords();
     var allRecords = await Store.getAllOutbox();
@@ -1803,13 +1822,14 @@
   async function openShareModal(treeId) {
     try {
       var tree = await Store.getTree(treeId);
-      var theme = Themes.get(tree && tree.themeId, tree && tree.styleId) || Themes.current() || Themes.get(Themes.DEFAULT_ID);
       var w = themeWords();
       if (!tree) { toast('找不到这' + w.object + '。', true); return; }
+      await ThemeLoader.ensureTheme(tree.themeId, tree.styleId);
+      var theme = Themes.get(tree.themeId, tree.styleId) || Themes.current() || Themes.get(Themes.DEFAULT_ID);
       var cp = (theme && theme.copy) || {};
       var token = await Core.buildInviteToken(tree);
       var url = inviteUrl(token);
-      var canvas = Art.makeInvitePoster({
+      var canvas = await Art.makeInvitePoster({
         url: url, ownerName: tree.ownerName, treeName: tree.treeName,
         sourceLabel: '来源 @' + tree.ownerName + ' · ' + (cp.sourceWord || '树号') + ' ' + tree.sourceCode,
         themeId: tree.themeId || Themes.DEFAULT_ID,
@@ -1839,11 +1859,11 @@
     } catch (e) { toast(errMsg(e), true); }
   }
 
-  function openPromoModal() {
+  async function openPromoModal() {
     try {
       var url = siteUrl();
       var w = themeWords();
-      var canvas = Art.makePromoPoster({ url: url, themeId: Themes.currentId(), styleId: Themes.currentStyleId() });
+      var canvas = await Art.makePromoPoster({ url: url, themeId: Themes.currentId(), styleId: Themes.currentStyleId() });
       var key = 'promo';
       posters.set(key, { canvas: canvas, filename: 'shuxia-promo.png' });
       var imgUrl = canvas.toDataURL('image/png');
@@ -1940,7 +1960,8 @@
   // ---------------------------------------------------------------------------
   // Switch the theme / style of an existing tree
   // ---------------------------------------------------------------------------
-  function openSiteThemeModal() {
+  async function openSiteThemeModal() {
+    await ThemeLoader.ensureAll();
     var selection = getSiteThemeSelection();
     openModal(
       modalHead('选择主题', '首页外观') +
@@ -1949,7 +1970,8 @@
       { wide: true });
   }
 
-  function openSwitchThemeModal(tree) {
+  async function openSwitchThemeModal(tree) {
+    await ThemeLoader.ensureAll();
     var currentThemeId = Themes.normalizeId(tree.themeId || Themes.DEFAULT_ID);
     var currentStyleId = Themes.normalizeStyleId(currentThemeId, tree.styleId || '');
     var currentTheme = Themes.get(currentThemeId, currentStyleId) || Themes.current() || {};
@@ -2286,7 +2308,7 @@
       }
       case 'open-backup': await openBackupModal(); return;
       case 'open-create': openCreateModal(); return;
-      case 'open-promo': openPromoModal(); return;
+      case 'open-promo': await openPromoModal(); return;
       case 'pick-site-theme': {
         var siteThemeId = Themes.normalizeId(el.getAttribute('data-theme-id'));
         var siteStyleId = Themes.normalizeStyleId(siteThemeId, el.getAttribute('data-style-id'));
@@ -2320,7 +2342,7 @@
       case 'open-switch-theme': {
         var switchTree = await Store.getTree(el.getAttribute('data-tree-id'));
         if (!switchTree) { toast('找不到这棵树。', true); return; }
-        openSwitchThemeModal(switchTree); return;
+        await openSwitchThemeModal(switchTree); return;
       }
       case 'open-share': await openShareModal(el.getAttribute('data-tree-id')); return;
       case 'open-import': {
@@ -2534,7 +2556,7 @@
       var brandClicked = e.target.closest ? e.target.closest('.brand') : null;
       if (brandClicked && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && parseRoute().name === 'home') {
         e.preventDefault();
-        openSiteThemeModal();
+        openSiteThemeModal().catch(function (err) { toast(errMsg(err), true); });
         return;
       }
       var el = e.target.closest ? e.target.closest('[data-action]') : null;
@@ -2554,7 +2576,12 @@
 
   function init() {
     var ready = (Art && typeof Art.loadAssetRegistry === 'function') ? Art.loadAssetRegistry() : Promise.resolve();
-    ready.then(startApp, startApp);
+    Promise.all([
+      ensureSiteTheme(),
+      ready.catch(function () { return null; })
+    ]).then(startApp, function (err) {
+      appEl.innerHTML = errorView('这一页出了点问题', errMsg(err));
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
