@@ -316,6 +316,29 @@ async function run() {
       throw new Error('sticker position/size not persisted: ' + JSON.stringify({ afterScale, afterReload }));
     }
     ok('stickers can be dragged and resized; position persists after reload');
+
+    await guest.page.eval("document.querySelector('[data-action=\"set-card-ratio\"][data-ratio=\"1:1\"]').click(); true");
+    await guest.page.waitFor("document.querySelector('.card-ratio-btn.is-on')?.textContent.includes('1 : 1') && document.querySelectorAll('.sticker-node').length === 2", 'card ratio changed');
+    await guest.page.eval("document.querySelector('[data-action=\"switch-card-pack\"][data-pack=\"newyear\"]').click(); true");
+    await guest.page.waitFor("document.querySelector('.asset-pack-tab.is-on')?.getAttribute('data-pack') === 'newyear'", 'asset pack switched');
+    await guest.page.eval("document.querySelector('.asset-choice[data-asset=\"scene-fireworks\"]').click(); true");
+    await guest.page.waitFor("document.querySelectorAll('.deco-node').length === 1", 'free decoration added');
+    await guest.page.eval("document.querySelector('#card-preview').scrollIntoView({ block: 'center' }); true");
+    await sleep(250);
+    const decoBefore = await guest.page.eval("(() => { const n = document.querySelector('.deco-node'); const r = n.getBoundingClientRect(); const pts = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.15], [0.5, 0.85], [0.1, 0.5], [0.9, 0.5]]; let pt = null; for (const p of pts) { const x = r.x + r.width * p[0], y = r.y + r.height * p[1]; const el = document.elementFromPoint(x, y); if (el === n || n.contains(el)) { pt = { x, y }; break; } } if (!pt) throw new Error('decoration is fully covered by stickers'); return { cx: pt.x, cy: pt.y, left: n.style.left, top: n.style.top }; })()");
+    await guest.page.drag(decoBefore.cx, decoBefore.cy, decoBefore.cx - 25, decoBefore.cy + 25);
+    await sleep(250);
+    const decoAfter = await guest.page.eval("(() => { const n = document.querySelector('.deco-node'); return { left: n.style.left, top: n.style.top }; })()");
+    if (decoAfter.left === decoBefore.left && decoAfter.top === decoBefore.top) throw new Error('decoration drag did not move it');
+    await guest.page.eval("(() => { const c = document.querySelector('#card-paper-color'); c.value = '#2b3a4a'; c.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
+    await guest.page.waitFor("document.querySelector('.card-color-value')?.textContent.includes('#2b3a4a')", 'card paper color changed');
+    await guest.page.cdp.send('Page.reload');
+    await guest.page.waitFor("document.querySelector('#card-preview') && document.querySelectorAll('.deco-node').length === 1", 'card editor persisted after reload');
+    const editorReload = await guest.page.eval("({ ratio: document.querySelector('.card-ratio-btn.is-on')?.textContent || '', deco: document.querySelectorAll('.deco-node').length, color: document.querySelector('.card-color-value')?.textContent || '', decoLeft: document.querySelector('.deco-node')?.style.left || '' })");
+    if (!editorReload.ratio.includes('1 : 1') || editorReload.deco !== 1 || !editorReload.color.includes('#2b3a4a')) {
+      throw new Error('card editor state not persisted: ' + JSON.stringify(editorReload));
+    }
+    ok('card editor: ratio, paper color and asset-pack decoration persist');
     await guest.page.eval("document.querySelector('#card-preview').scrollIntoView({ block: 'center' }); true");
     await sleep(200);
     const previewRect = await guest.page.eval("(() => { const r = document.querySelector('#card-preview').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()");

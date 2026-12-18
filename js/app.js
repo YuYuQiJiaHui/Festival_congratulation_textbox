@@ -48,6 +48,7 @@
   var pendingConfirm = null;
   var pendingImport = null;
   var lastModalFocus = null;
+  var activeCardPackId = '';
 
   function parseRoute() {
     var raw = String(location.hash || '').replace(/^#\/?/, '');
@@ -859,41 +860,124 @@
     var inputs = form.querySelectorAll('input[name="sticker"]:checked');
     return Array.prototype.slice.call(inputs).map(function (el) { return el.value; });
   }
-  function stickerNodesHtml(stickers) {
-    return Art.normalizeStickers(stickers).map(function (s, index) {
-      return '<div class="sticker-node" data-sticker-index="' + index + '" data-sticker-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="贴纸装饰，拖动调整位置" ' +
-        'style="left:' + (s.x / 1080 * 100).toFixed(4) + '%;top:' + (s.y / 1440 * 100).toFixed(4) + '%;width:' + (s.s * 1.06 / 1080 * 100).toFixed(4) + '%;transform:translate(-50%,-50%) rotate(' + s.r + 'deg)">' +
+  function stickerNodesHtml(stickers, layout) {
+    var L = layout || Art.cardLayout(null);
+    return Art.normalizeStickers(stickers, L.zone).map(function (s, index) {
+      return '<div class="sticker-node card-node" data-sticker-index="' + index + '" data-sticker-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="贴纸装饰，拖动调整位置" ' +
+        'style="left:' + (s.x / L.W * 100).toFixed(4) + '%;top:' + (s.y / L.H * 100).toFixed(4) + '%;width:' + (s.s * 1.06 / L.W * 100).toFixed(4) + '%;transform:translate(-50%,-50%) rotate(' + s.r + 'deg)">' +
         '<img src="' + esc(Art.stickerThumbUrl(s.id, 160)) + '" alt="" draggable="false">' +
-        '<span class="sticker-resize" aria-hidden="true"></span>' +
+        '<span class="sticker-resize" aria-hidden="true" title="拖动缩放"></span>' +
+        '<span class="sticker-rotate" aria-hidden="true" title="拖动旋转"></span>' +
+        '<button class="sticker-remove" type="button" aria-label="移除贴纸" title="移除">×</button>' +
       '</div>';
     }).join('');
   }
-  function setupStickerEditor(rec, posterKey) {
+  function decorationNodesHtml(decorations, layout) {
+    var L = layout || Art.cardLayout(null);
+    return (decorations || []).map(function (d, index) {
+      var asset = Art.findAsset(d.pack, d.asset);
+      if (!asset) return '';
+      return '<div class="deco-node card-node" data-deco-index="' + index + '" data-pack="' + esc(d.pack) + '" data-asset="' + esc(d.asset) + '" tabindex="0" role="button" aria-label="素材装饰：' + esc(asset.label) + '，拖动调整位置" ' +
+        'style="left:' + (d.x / L.W * 100).toFixed(4) + '%;top:' + (d.y / L.H * 100).toFixed(4) + '%;width:' + (d.w / L.W * 100).toFixed(4) + '%;aspect-ratio:' + asset.w + ' / ' + asset.h + ';transform:translate(-50%,-50%) rotate(' + d.r + 'deg)">' +
+        '<img src="' + esc(asset.src) + '" alt="" draggable="false">' +
+        '<span class="deco-resize" aria-hidden="true" title="拖动缩放"></span>' +
+        '<span class="deco-rotate" aria-hidden="true" title="拖动旋转"></span>' +
+        '<button class="deco-remove" type="button" aria-label="移除素材" title="移除">×</button>' +
+      '</div>';
+    }).join('');
+  }
+  function cardRatioButtonsHtml(card, recordId) {
+    return Art.CARD_RATIOS.map(function (ratio) {
+      var on = ratio.id === card.ratio;
+      return '<button class="card-ratio-btn' + (on ? ' is-on' : '') + '" type="button" data-action="set-card-ratio" data-id="' + esc(recordId) + '" data-ratio="' + esc(ratio.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(ratio.hint) + '">' + esc(ratio.label) + '</button>';
+    }).join('');
+  }
+  function cardPaperControlHtml(card, recordId, theme) {
+    var effective = card.paper || (theme && theme.art && theme.art.paper) || '#f6efe0';
+    return '<div class="card-color-row">' +
+      '<input id="card-paper-color" class="card-color-input" type="color" value="' + esc(effective) + '" aria-label="贺卡底色">' +
+      '<span class="card-color-value">' + (card.paper ? esc(card.paper) : '跟随主题') + '</span>' +
+      (card.paper ? '<button class="btn btn-text btn-small" type="button" data-action="reset-card-color" data-id="' + esc(recordId) + '">恢复主题底色</button>' : '') +
+      '</div>';
+  }
+  function cardAssetPacksHtml(recordId) {
+    var packs = Art.cardAssetPacks();
+    if (!packs.length) return '<p class="modal-note">目前没有可用素材。</p>';
+    var exists = packs.some(function (p) { return p.id === activeCardPackId; });
+    if (!activeCardPackId || !exists) activeCardPackId = packs[0].id;
+    var current = packs.find(function (p) { return p.id === activeCardPackId; }) || packs[0];
+    var tabs = packs.map(function (p) {
+      var on = p.id === current.id;
+      return '<button class="asset-pack-tab' + (on ? ' is-on' : '') + '" type="button" data-action="switch-card-pack" data-id="' + esc(recordId) + '" data-pack="' + esc(p.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(p.label) + '</button>';
+    }).join('');
+    var choices = current.items.map(function (item) {
+      return '<button class="asset-choice" type="button" data-action="add-card-decoration" data-id="' + esc(recordId) + '" data-pack="' + esc(current.id) + '" data-asset="' + esc(item.id) + '" title="添加 ' + esc(item.label) + '">' +
+        '<span class="asset-thumb"><img src="' + esc(item.src) + '" alt="" loading="lazy" draggable="false"></span><span>' + esc(item.label) + '</span></button>';
+    }).join('');
+    return '<div class="asset-packs" data-active-pack="' + esc(current.id) + '">' +
+      '<div class="asset-pack-tabs" role="group" aria-label="素材包">' + tabs + '</div>' +
+      '<p class="asset-pack-folder">当前素材包：<code>' + esc(current.folder) + '</code></p>' +
+      '<div class="asset-options">' + choices + '</div>' +
+      '</div>';
+  }
+  function decorationRatio(deco) {
+    var asset = Art.findAsset(deco.pack, deco.asset);
+    return asset ? (asset.h || 1) / (asset.w || 1) : 1;
+  }
+  function setupCardEditor(rec, posterKey) {
     var previewEl = document.getElementById('card-preview');
     var layer = document.getElementById('sticker-layer');
     if (!previewEl || !layer) return;
-    var current = Art.normalizeStickers(rec.stickers);
+    var card = Art.normalizeCard(rec.card);
+    var layout = Art.cardLayout(card);
+    var stickers = Art.normalizeStickers(rec.stickers, layout.zone);
+    var decorations = card.decorations.slice();
     var drag = null;
-    function updatePoster() {
-      var canvas = Art.makeMessageCard({
-        field: rec.field, recipient: rec.targetOwner, stickers: current,
+    var previewSeq = 0, posterSeq = 0;
+    async function updateBasePreview() {
+      var mySeq = ++previewSeq;
+      var canvas = await Art.makeMessageCard({
+        field: rec.field, recipient: rec.targetOwner, stickers: [],
+        card: { ratio: card.ratio, paper: card.paper, decorations: [] },
         themeId: rec.themeId || Themes.currentId(),
         styleId: rec.styleId || Themes.currentStyleId()
       });
+      if (mySeq !== previewSeq) return;
+      var imgEl = previewEl.querySelector('img');
+      if (imgEl) imgEl.src = canvas.toDataURL('image/png');
+    }
+    async function updatePoster() {
+      var mySeq = ++posterSeq;
+      var canvas = await Art.makeMessageCard({
+        field: rec.field, recipient: rec.targetOwner, stickers: stickers,
+        card: { ratio: card.ratio, paper: card.paper, decorations: decorations },
+        themeId: rec.themeId || Themes.currentId(),
+        styleId: rec.styleId || Themes.currentStyleId()
+      });
+      if (mySeq !== posterSeq) return;
       posters.set(posterKey, { canvas: canvas, filename: 'shuxia-letter-' + rec.id + '.png' });
     }
-    function applyNode(node, item) {
-      node.style.left = (item.x / 1080 * 100).toFixed(4) + '%';
-      node.style.top = (item.y / 1440 * 100).toFixed(4) + '%';
-      node.style.width = (item.s * 1.06 / 1080 * 100).toFixed(4) + '%';
+    function persist() {
+      rec.card = { ratio: card.ratio, paper: card.paper, decorations: decorations };
+      rec.stickers = stickers;
+      return Store.putOutbox(rec);
+    }
+    function applyNode(node, kind, item) {
+      node.style.left = (item.x / layout.W * 100).toFixed(4) + '%';
+      node.style.top = (item.y / layout.H * 100).toFixed(4) + '%';
+      node.style.width = ((kind === 'deco' ? item.w : item.s * 1.06) / layout.W * 100).toFixed(4) + '%';
       node.style.transform = 'translate(-50%,-50%) rotate(' + item.r + 'deg)';
     }
     function pointFromEvent(ev) {
       var rect = previewEl.getBoundingClientRect();
       return {
-        x: (ev.clientX - rect.left) / rect.width * 1080,
-        y: (ev.clientY - rect.top) / rect.height * 1440
+        x: (ev.clientX - rect.left) / rect.width * layout.W,
+        y: (ev.clientY - rect.top) / rect.height * layout.H
       };
+    }
+    function clampItem(kind, item) {
+      if (kind === 'deco') return Art.clampDecoration(item, layout);
+      return Art.clampSticker(item, layout.zone);
     }
     function onMove(ev) {
       if (!drag || ev.pointerId !== drag.pointerId) return;
@@ -903,21 +987,55 @@
       if (drag.mode === 'scale') {
         var dx = pt.x - drag.startItem.x, dy = pt.y - drag.startItem.y;
         var dist = Math.sqrt(dx * dx + dy * dy);
-        var nextSize = Math.min(Art.MAX_STICKER_SIZE, Math.max(Art.MIN_STICKER_SIZE, drag.startS * dist / drag.startDist));
-        item = Art.clampSticker({
-          id: drag.startItem.id, x: drag.startItem.x, y: drag.startItem.y,
-          s: nextSize, r: drag.startItem.r
-        });
+        var ratio = dist / drag.startDist;
+        if (drag.kind === 'deco') {
+          item = Art.clampDecoration({
+            uid: drag.startItem.uid, pack: drag.startItem.pack, asset: drag.startItem.asset,
+            x: drag.startItem.x, y: drag.startItem.y,
+            w: drag.startW * ratio, r: drag.startItem.r
+          }, layout);
+        } else {
+          var nextSize = Math.min(Art.MAX_STICKER_SIZE, Math.max(Art.MIN_STICKER_SIZE, drag.startS * ratio));
+          item = Art.clampSticker({
+            id: drag.startItem.id, x: drag.startItem.x, y: drag.startItem.y,
+            s: nextSize, r: drag.startItem.r
+          }, layout.zone);
+        }
+      } else if (drag.mode === 'rotate') {
+        var ang = Math.atan2(pt.y - drag.startItem.y, pt.x - drag.startItem.x) * 180 / Math.PI;
+        var nextR = drag.startR + (ang - drag.startAngle);
+        if (drag.kind === 'deco') {
+          item = Art.clampDecoration({
+            uid: drag.startItem.uid, pack: drag.startItem.pack, asset: drag.startItem.asset,
+            x: drag.startItem.x, y: drag.startItem.y, w: drag.startItem.w, r: nextR
+          }, layout);
+        } else {
+          item = Art.clampSticker({
+            id: drag.startItem.id, x: drag.startItem.x, y: drag.startItem.y,
+            s: drag.startItem.s, r: nextR
+          }, layout.zone);
+        }
       } else {
-        item = Art.clampSticker({
-          id: drag.startItem.id,
-          x: drag.startItem.x + (pt.x - drag.startX),
-          y: drag.startItem.y + (pt.y - drag.startY),
-          s: drag.startItem.s, r: drag.startItem.r
-        });
+        if (drag.kind === 'deco') {
+          item = Art.clampDecoration({
+            uid: drag.startItem.uid, pack: drag.startItem.pack, asset: drag.startItem.asset,
+            x: drag.startItem.x + (pt.x - drag.startX),
+            y: drag.startItem.y + (pt.y - drag.startY),
+            w: drag.startItem.w, r: drag.startItem.r
+          }, layout);
+        } else {
+          item = Art.clampSticker({
+            id: drag.startItem.id,
+            x: drag.startItem.x + (pt.x - drag.startX),
+            y: drag.startItem.y + (pt.y - drag.startY),
+            s: drag.startItem.s, r: drag.startItem.r
+          }, layout.zone);
+        }
       }
-      current[drag.index] = item;
-      applyNode(drag.node, item);
+      if (!item) return;
+      if (drag.kind === 'deco') decorations[drag.index] = item;
+      else stickers[drag.index] = item;
+      applyNode(drag.node, drag.kind, item);
     }
     function endDrag(ev) {
       if (!drag) return;
@@ -926,36 +1044,71 @@
       window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('pointercancel', endDrag);
       drag = null;
-      rec.stickers = current;
-      updatePoster();
-      Store.putOutbox(rec).catch(function () { toast('贴纸位置保存失败，请再试一次。', true); });
+      persist().then(function () {
+        updatePoster();
+      }).catch(function () { toast('贺卡位置保存失败，请再试一次。', true); });
     }
-    layer.querySelectorAll('.sticker-node').forEach(function (node, index) {
-      node.addEventListener('pointerdown', function (ev) {
-        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-        ev.preventDefault();
-        layer.querySelectorAll('.sticker-node.is-selected').forEach(function (n) { n.classList.remove('is-selected'); });
-        node.classList.add('is-selected');
-        var item = current[index];
-        var pt = pointFromEvent(ev);
-        var isScale = !!ev.target.closest('.sticker-resize');
-        if (isScale) {
-          var dx = pt.x - item.x, dy = pt.y - item.y;
-          drag = {
-            mode: 'scale', index: index, node: node, startItem: item, startS: item.s,
-            startDist: Math.max(20, Math.sqrt(dx * dx + dy * dy)), pointerId: ev.pointerId
-          };
-        } else {
-          drag = {
-            mode: 'drag', index: index, node: node, startItem: item,
-            startX: pt.x, startY: pt.y, pointerId: ev.pointerId
-          };
-        }
-        window.addEventListener('pointermove', onMove, { passive: false });
-        window.addEventListener('pointerup', endDrag);
-        window.addEventListener('pointercancel', endDrag);
-      });
+    function onPointerDown(ev) {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      if (ev.target.closest('.sticker-remove, .deco-remove')) return;
+      var node = ev.currentTarget;
+      ev.preventDefault();
+      layer.querySelectorAll('.card-node.is-selected').forEach(function (n) { n.classList.remove('is-selected'); });
+      node.classList.add('is-selected');
+      var kind = node.classList.contains('deco-node') ? 'deco' : 'sticker';
+      var index = Number(node.getAttribute(kind === 'deco' ? 'data-deco-index' : 'data-sticker-index'));
+      var item = kind === 'deco' ? decorations[index] : stickers[index];
+      if (!item) return;
+      var pt = pointFromEvent(ev);
+      var mode = ev.target.closest('.deco-resize, .sticker-resize') ? 'scale'
+        : (ev.target.closest('.deco-rotate, .sticker-rotate') ? 'rotate' : 'drag');
+      var dx = pt.x - item.x, dy = pt.y - item.y;
+      drag = {
+        mode: mode, kind: kind, index: index, node: node,
+        startItem: Object.assign({}, item),
+        startX: pt.x, startY: pt.y,
+        startS: item.s, startW: item.w, startR: item.r,
+        startDist: Math.max(20, Math.sqrt(dx * dx + dy * dy)),
+        startAngle: Math.atan2(pt.y - item.y, pt.x - item.x) * 180 / Math.PI,
+        pointerId: ev.pointerId
+      };
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+    }
+    layer.querySelectorAll('.card-node').forEach(function (node) {
+      node.addEventListener('pointerdown', onPointerDown);
     });
+    layer.addEventListener('click', async function (ev) {
+      var removeBtn = ev.target.closest('.sticker-remove, .deco-remove');
+      if (!removeBtn) return;
+      ev.preventDefault();
+      var node = removeBtn.closest('.card-node');
+      if (!node) return;
+      var isDeco = node.classList.contains('deco-node');
+      var index = Number(node.getAttribute(isDeco ? 'data-deco-index' : 'data-sticker-index'));
+      if (isDeco) decorations.splice(index, 1);
+      else stickers.splice(index, 1);
+      try {
+        await persist();
+        updatePoster();
+        toast(isDeco ? '素材已经取下。' : '贴纸已经撕下。');
+        renderRoute();
+      } catch (err) { toast('移除失败，请再试一次。', true); }
+    });
+    var colorEl = document.getElementById('card-paper-color');
+    if (colorEl) {
+      colorEl.addEventListener('change', async function () {
+        var hex = Art.normalizeHex(colorEl.value);
+        if (!hex) return;
+        card.paper = hex;
+        try {
+          await persist();
+          renderRoute();
+        } catch (err) { toast('底色保存失败，请再试一次。', true); }
+      });
+    }
+    updateBasePreview();
     updatePoster();
   }
 
@@ -1168,7 +1321,7 @@
           '<button class="btn btn-primary" type="submit" id="seal-draft-submit">封进贺卡</button>' +
           '<button class="btn btn-text" type="button" data-action="close-modal">先存着</button>' +
         '</div>' +
-        '<p class="privacy-line">寄出后，这封存稿会从本地存稿里移除，出现在「寄出的信」中；贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或' + esc(w.object) + '名。</p>' +
+        '<p class="privacy-line">寄出后，这封存稿会从本地存稿里移除，出现在「寄出的信」中；贺卡图片只显示 To、贴纸、素材装饰和二维码，不显示正文、发信人、时间或' + esc(w.object) + '名。</p>' +
       '</form>');
     var form = document.getElementById('seal-draft-form');
     var input = document.getElementById('seal-draft-invite');
@@ -1193,7 +1346,8 @@
           sourceCode: invite.sourceCode, themeId: invite.themeId, styleId: invite.styleId || '',
           senderName: result.payload.n, text: result.payload.m,
           ornament: result.payload.o, sentAt: result.sentAt,
-          stickers: Art.normalizeStickers(draft.stickers)
+          stickers: Art.normalizeStickers(draft.stickers),
+          card: Art.normalizeCard(null)
         };
         await Store.putOutbox(record);
         await Store.deleteDraft(draftId);
@@ -1226,14 +1380,18 @@
     applyChrome(theme);
     var cp = (theme && theme.copy) || {};
     var w = themeWords();
+    var card = Art.normalizeCard(rec.card);
+    var layout = Art.cardLayout(card);
     document.title = '信已经封好 · ' + (cp.brand || '树下');
-    var previewCanvas = Art.makeMessageCard({
+    var previewCanvas = await Art.makeMessageCard({
       field: rec.field,
       recipient: rec.targetOwner,
       stickers: [],
+      card: { ratio: card.ratio, paper: card.paper, decorations: [] },
       themeId: rec.themeId || Themes.currentId(),
       styleId: theme.styleId
     });
+    if (seq !== routeSeq) return;
     var posterKey = 'result-' + rec.id;
     var imgUrl = previewCanvas.toDataURL('image/png');
     var canShare = typeof navigator.share === 'function';
@@ -1245,11 +1403,11 @@
         '</div>' +
         '<div class="card-result">' +
           '<div class="result-art glass">' +
-            '<div class="card-preview" id="card-preview">' +
+            '<div class="card-preview" id="card-preview" style="aspect-ratio:' + layout.W + ' / ' + layout.H + '">' +
               '<img src="' + imgUrl + '" alt="写给 @' + esc(rec.targetOwner) + ' 的' + esc(w.object) + '的贺卡" draggable="false">' +
-              '<div class="sticker-layer" id="sticker-layer">' + stickerNodesHtml(rec.stickers) + '</div>' +
+              '<div class="sticker-layer" id="sticker-layer">' + decorationNodesHtml(card.decorations, layout) + stickerNodesHtml(rec.stickers, layout) + '</div>' +
             '</div>' +
-            '<p class="sticker-hint">拖动贴纸调整位置；点一下贴纸，再拖右下角圆点缩放。</p>' +
+            '<p class="sticker-hint">拖动贴纸或素材调整位置；点一下选中，再拖右下角缩放、拖顶部圆点旋转；× 移除。</p>' +
           '</div>' +
           '<section class="result-side glass">' +
             '<p class="eyebrow">信已经封好</p>' +
@@ -1262,8 +1420,14 @@
               '<button class="btn btn-ghost" type="button" data-action="copy-target" data-target="result-field">复制密文字段</button>' +
               (canShare ? '<button class="btn btn-ghost" type="button" data-action="share-result" data-poster-key="' + esc(posterKey) + '">分享</button>' : '') +
             '</div>' +
-            '<p class="privacy-line">贺卡图片里只有「To」和贴纸装饰，不会显示留言、发信人、时间或' + esc(w.object) + '名；正文只在加密二维码和密文字段里。发错人没关系，对方没有私钥，读不懂。我们无法得知' + esc(w.owner) + '是否收到。</p>' +
-            '<fieldset class="sticker-picker result-stickers"><legend>贴纸装饰 <em>最多 ' + Art.MAX_STICKERS + ' 张 · 点一下贴上，再点撕下；卡片上可拖动、缩放</em></legend><div class="sticker-options">' + stickerButtonsHtml(rec.stickers || [], rec.id) + '</div></fieldset>' +
+            '<p class="privacy-line">贺卡图片里只有「To」、贴纸、素材装饰和二维码，不会显示留言、发信人、时间或' + esc(w.object) + '名；正文只在加密二维码和密文字段里。发错人没关系，对方没有私钥，读不懂。我们无法得知' + esc(w.owner) + '是否收到。</p>' +
+            '<fieldset class="card-editor"><legend>贺卡设计 <em>长宽比、底色和自由素材</em></legend>' +
+              '<div class="card-editor-row"><span class="field-label">长宽比</span><div class="card-ratio-options">' + cardRatioButtonsHtml(card, rec.id) + '</div></div>' +
+              '<div class="card-editor-row"><span class="field-label">贺卡底色</span>' + cardPaperControlHtml(card, rec.id, theme) + '</div>' +
+              '<div class="card-editor-row"><span class="field-label">素材包</span><div class="card-assets">' + cardAssetPacksHtml(rec.id) + '</div></div>' +
+              '<p class="hint">点一下素材放到卡片上，再拖动、缩放、旋转；最多 ' + Art.MAX_DECORATIONS + ' 个自由素材。固定贴纸仍归下方管理。</p>' +
+            '</fieldset>' +
+            '<fieldset class="sticker-picker result-stickers"><legend>固定贴纸 <em>最多 ' + Art.MAX_STICKERS + ' 张 · 点一下贴上，再点撕下；卡片上可拖动、缩放、旋转</em></legend><div class="sticker-options">' + stickerButtonsHtml(rec.stickers || [], rec.id) + '</div></fieldset>' +
             '<div class="button-row">' +
               '<a class="btn btn-text" href="#/write">再写一封</a>' +
               '<a class="btn btn-text" href="#/outbox">看看寄出的信</a>' +
@@ -1273,7 +1437,7 @@
       '</div>';
     appEl.innerHTML = html;
     startTicker();
-    setupStickerEditor(rec, posterKey);
+    setupCardEditor(rec, posterKey);
   }
 
   // ---------------------------------------------------------------------------
@@ -1741,7 +1905,9 @@
           if (!o || typeof o.id !== 'string' || typeof o.field !== 'string') throw new Error('备份里的寄件箱格式不对。');
           o.themeId = Themes.normalizeId(o.themeId);
           o.styleId = Themes.normalizeStyleId(o.themeId, o.styleId);
-          o.stickers = Art.normalizeStickers(o.stickers);
+          o.card = Art.normalizeCard(o.card);
+          var backupLayout = Art.cardLayout(o.card);
+          o.stickers = Art.normalizeStickers(o.stickers, backupLayout.zone);
         }
         var draftList = Array.isArray(payload.drafts) ? payload.drafts : [];
         for (var d = 0; d < draftList.length; d++) {
@@ -1783,16 +1949,16 @@
           '<li><b>' + esc(w.create) + '：</b>在你的浏览器里生成一对 EC 密钥。私钥只存在本机；请务必在「备份」里导出加密备份。</li>' +
           '<li><b>送邀请：</b>把邀请链接或海报发给朋友。二维码里是这个' + esc(w.entry) + '的公钥、' + esc(w.source) + '和拆封时刻，不含私钥。</li>' +
           '<li><b>写一封：</b>不用先拿邀请链接。朋友在首页点「写一封」，写下名字和文字，先以明文存在这台设备的「本地存稿」里；名字和写信时间就是这封' + esc(w.letter) + '的来处。</li>' +
-          '<li><b>寄出：</b>选一封存稿点「寄给' + esc(w.owner) + '」，贴上你的邀请链接，才会在本机用你的公钥加密，得到一张带二维码的贺卡和一段以 XT1. 开头的密文字段。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或' + esc(w.object) + '名；贴纸可在写信时选择，也能在生成后继续调整。</li>' +
+          '<li><b>寄出：</b>选一封存稿点「寄给' + esc(w.owner) + '」，贴上你的邀请链接，才会在本机用你的公钥加密，得到一张带二维码的贺卡和一段以 XT1. 开头的密文字段。贺卡图片只显示 To、贴纸/素材装饰和二维码，不显示正文、发信人、时间或' + esc(w.object) + '名。生成贺卡后还能换长宽比、改底色、从素材包里添加自由素材，以及拖动、缩放、旋转、删除固定贴纸和素材；固定贴纸也可在写信时先选。</li>' +
           '<li><b>挂' + esc(w.letter) + '：</b>朋友把贺卡或密文字段用微信/QQ 发给你；你在' + esc(w.entry) + '页面点「导入回信」，上传图片或粘贴字段，' + esc(w.letter) + '就会' + esc(w.hang) + '。</li>' +
         '</ul></div>' +
       '<div class="help-section"><h3>存稿和寄出为什么要分开</h3>' +
-        '<p>写下来的文字先只给写信的人自己看，所以不需要加密，也不需要先拿邀请。存稿是明文的，只存在本机；点「寄给' + esc(w.owner) + '」时才询问邀请链接，并在本机用' + esc(w.owner) + '公钥把它封成贺卡。这里没有服务器替你传信，微信/QQ只当信封。贺卡正面只有 To、贴纸装饰和二维码，不显示留言原文、发信人、时间或' + esc(w.object) + '名；二维码和密文字段是加密后的内容，只有拥有私钥的' + esc(w.owner) + '能拆开。</p></div>' +
+        '<p>写下来的文字先只给写信的人自己看，所以不需要加密，也不需要先拿邀请。存稿是明文的，只存在本机；点「寄给' + esc(w.owner) + '」时才询问邀请链接，并在本机用' + esc(w.owner) + '公钥把它封成贺卡。这里没有服务器替你传信，微信/QQ只当信封。贺卡正面只有 To、贴纸/素材装饰和二维码，不显示留言原文、发信人、时间或' + esc(w.object) + '名；二维码和密文字段是加密后的内容，只有拥有私钥的' + esc(w.owner) + '能拆开。贺卡的长宽比、底色和自由素材会随卡片一起保存在本机寄件箱里。</p></div>' +
       '<div class="help-section"><h3>拆封时刻</h3>' +
         '<p>倒计时读取这台设备的本地时间，不联网校时。到点前，' + esc(w.entry) + '里的' + esc(w.letter) + '保持封存，页面里不会显示正文，也没有提前拆开的入口；到点后自动解封。注意：这只是页面逻辑，不是密码学时间锁，修改本机时间或直接操作本地数据不在防护范围内。</p></div>' +
       '<div class="help-section"><h3>边界与注意事项</h3>' +
         '<ul>' +
-          '<li>正文最多 ' + Core.MAX_TEXT_CHARS + ' 个字符、' + Core.MAX_TEXT_BYTES + ' 字节；发信人名字最多 ' + Core.MAX_NAME_CHARS + ' 个字符。贺卡最多贴 ' + Art.MAX_STICKERS + ' 张贴纸；暂不支持发送图片、语音和视频。</li>' +
+          '<li>正文最多 ' + Core.MAX_TEXT_CHARS + ' 个字符、' + Core.MAX_TEXT_BYTES + ' 字节；发信人名字最多 ' + Core.MAX_NAME_CHARS + ' 个字符。贺卡支持 3:4、4:5、1:1、9:16 四种长宽比，可改底色，最多放 ' + Art.MAX_DECORATIONS + ' 个自由素材和 ' + Art.MAX_STICKERS + ' 张固定贴纸；素材只来自本地 assets 文件夹、页面内联挂饰和主题中已审核的 emoji；暂不支持发送图片、语音和视频。</li>' +
           '<li>清除站点数据、换浏览器或换设备前，请先导出口令加密的备份；没有备份就无法找回' + esc(w.object) + '和私钥。</li>' +
           '<li>发信人的名字是自己填写的，没有身份核验；' + esc(w.owner) + '可以删除任意本地' + esc(w.letter) + '或整个' + esc(w.object) + '。</li>' +
           '<li>贺卡二维码可能在微信/QQ 压缩后变得难扫；请优先保存原图，扫不出来时请朋友复制「密文字段」。</li>' +
@@ -1926,16 +2092,77 @@
         var outboxRecords = await Store.getAllOutbox();
         var outRec = outboxRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
         if (!outRec) { toast('找不到这封寄出的信。', true); return; }
-        var stickerList = Art.normalizeStickers(outRec.stickers);
+        var outCard = Art.normalizeCard(outRec.card);
+        var outLayout = Art.cardLayout(outCard);
+        var stickerList = Art.normalizeStickers(outRec.stickers, outLayout.zone);
         var stickerAt = stickerList.findIndex(function (s) { return s.id === stickerId; });
         if (stickerAt >= 0) {
           stickerList.splice(stickerAt, 1);
         } else {
           if (stickerList.length >= Art.MAX_STICKERS) { toast('最多贴 ' + Art.MAX_STICKERS + ' 张贴纸。', true); return; }
-          stickerList = Art.addSticker(stickerList, stickerId);
+          stickerList = Art.addSticker(stickerList, stickerId, outLayout.zone);
         }
         outRec.stickers = stickerList;
         await Store.putOutbox(outRec);
+        renderRoute();
+        return;
+      }
+      case 'set-card-ratio': {
+        var ratioId = el.getAttribute('data-ratio');
+        if (!Art.getCardRatio(ratioId)) return;
+        var ratioRecords = await Store.getAllOutbox();
+        var ratioRec = ratioRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
+        if (!ratioRec) { toast('找不到这封寄出的信。', true); return; }
+        var ratioCard = Art.normalizeCard(ratioRec.card);
+        if (ratioCard.ratio === ratioId) return;
+        var ratioOldLayout = Art.cardLayout(ratioCard);
+        var ratioNewCard = Art.normalizeCard({ ratio: ratioId, paper: ratioCard.paper, decorations: [] });
+        var ratioNewLayout = Art.cardLayout(ratioNewCard);
+        ratioRec.stickers = Art.remapStickers(ratioRec.stickers, ratioOldLayout.zone, ratioNewLayout.zone);
+        ratioNewCard.decorations = ratioCard.decorations.map(function (d) {
+          return Art.remapDecoration(d, ratioOldLayout, ratioNewLayout);
+        }).filter(Boolean);
+        ratioRec.card = ratioNewCard;
+        await Store.putOutbox(ratioRec);
+        toast('贺卡长宽比已经改好。');
+        renderRoute();
+        return;
+      }
+      case 'reset-card-color': {
+        var colorRecords = await Store.getAllOutbox();
+        var colorRec = colorRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
+        if (!colorRec) { toast('找不到这封寄出的信。', true); return; }
+        var colorCard = Art.normalizeCard(colorRec.card);
+        colorCard.paper = '';
+        colorRec.card = colorCard;
+        await Store.putOutbox(colorRec);
+        toast('已经恢复主题底色。');
+        renderRoute();
+        return;
+      }
+      case 'switch-card-pack': {
+        var packId = el.getAttribute('data-pack');
+        var packs = Art.cardAssetPacks();
+        if (packs.some(function (p) { return p.id === packId; })) {
+          activeCardPackId = packId;
+          renderRoute();
+        }
+        return;
+      }
+      case 'add-card-decoration': {
+        var decorationRecords = await Store.getAllOutbox();
+        var decorationRec = decorationRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
+        if (!decorationRec) { toast('找不到这封寄出的信。', true); return; }
+        var decorationCard = Art.normalizeCard(decorationRec.card);
+        var decorationLayout = Art.cardLayout(decorationCard);
+        var beforeCount = decorationCard.decorations.length;
+        decorationCard.decorations = Art.addDecoration(decorationCard.decorations, el.getAttribute('data-pack'), el.getAttribute('data-asset'), decorationLayout);
+        if (decorationCard.decorations.length === beforeCount) {
+          toast(decorationCard.decorations.length >= Art.MAX_DECORATIONS ? '最多放 ' + Art.MAX_DECORATIONS + ' 个自由素材。' : '这个素材暂时放不上去。', true);
+          return;
+        }
+        decorationRec.card = decorationCard;
+        await Store.putOutbox(decorationRec);
         renderRoute();
         return;
       }

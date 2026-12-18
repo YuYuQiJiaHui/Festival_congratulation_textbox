@@ -23,7 +23,81 @@
   transition: opacity 0.15s ease, transform 0.15s ease; touch-action: none;
 }
 .sticker-node:hover .sticker-resize, .sticker-node.is-selected .sticker-resize, .sticker-node:focus-visible .sticker-resize { opacity: 1; transform: scale(1); }
+.sticker-rotate, .deco-rotate {
+  position: absolute; left: 50%; top: -22px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%;
+  border: 2px solid #fffaf0; background: rgba(14, 24, 19, 0.88); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  color: var(--gold); font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  cursor: grab; opacity: 0; transform: scale(0.75); z-index: 3; touch-action: none;
+  transition: opacity 0.15s ease, transform 0.15s ease; user-select: none; -webkit-user-select: none;
+}
+.sticker-rotate::before, .deco-rotate::before { content: '↻'; }
+.sticker-node:hover .sticker-rotate, .sticker-node.is-selected .sticker-rotate,
+.deco-node:hover .deco-rotate, .deco-node.is-selected .deco-rotate { opacity: 1; transform: scale(1); }
+.sticker-remove, .deco-remove {
+  position: absolute; right: -10px; top: -10px; width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(255, 250, 240, 0.55); background: rgba(121, 40, 40, 0.94); color: #fffaf0;
+  font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  opacity: 0; transform: scale(0.75); z-index: 4; touch-action: manipulation;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.sticker-node:hover .sticker-remove, .sticker-node.is-selected .sticker-remove,
+.deco-node:hover .deco-remove, .deco-node.is-selected .deco-remove { opacity: 1; transform: scale(1); }
+.deco-node {
+  position: absolute; outline: none; cursor: grab; touch-action: none; user-select: none;
+  -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.deco-node img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.deco-node.is-selected { cursor: grabbing; }
+.deco-node.is-selected::after { content: ''; position: absolute; inset: -4px; border: 1px dashed rgba(231, 200, 143, 0.85); border-radius: 4px; pointer-events: none; }
+.deco-node:focus-visible::after { content: ''; position: absolute; inset: -4px; border: 2px solid var(--gold); border-radius: 4px; pointer-events: none; }
+.deco-resize {
+  position: absolute; right: -9px; bottom: -9px; width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid #fffaf0; background: var(--gold); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: nwse-resize; opacity: 0; transform: scale(0.75); z-index: 3;
+  transition: opacity 0.15s ease, transform 0.15s ease; touch-action: none;
+}
+.deco-node:hover .deco-resize, .deco-node.is-selected .deco-resize, .deco-node:focus-visible .deco-resize { opacity: 1; transform: scale(1); }
 .sticker-hint { margin: 10px 4px 0; color: var(--muted); font-size: 11px; line-height: 1.75; text-align: center; }
+/* Card editor */
+.card-editor, .sticker-picker { margin-top: 14px; padding: 12px 14px 14px; border: 1px solid var(--line-soft); border-radius: 14px; background: rgba(255, 255, 255, 0.02); }
+.card-editor legend, .sticker-picker legend { padding: 0 6px; font-size: 12px; color: var(--gold-soft); letter-spacing: 0.04em; }
+.card-editor legend em, .sticker-picker legend em { color: var(--muted); font-style: normal; margin-left: 8px; font-size: 11px; letter-spacing: 0; }
+.card-editor .hint { margin: 10px 0 0; }
+.card-editor-row { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; align-items: start; margin-top: 10px; }
+.card-editor-row .field-label { padding-top: 7px; font-size: 12px; color: var(--muted); }
+.card-ratio-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-ratio-btn {
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255, 255, 255, 0.03);
+  color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.card-ratio-btn:hover { border-color: var(--gold-soft); }
+.card-ratio-btn.is-on { border-color: var(--gold); background: rgba(231, 200, 143, 0.16); color: var(--gold); }
+.card-color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.card-color-input { width: 46px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, 0.05); cursor: pointer; }
+.card-color-value { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.card-assets { min-width: 0; }
+.asset-packs { min-width: 0; }
+.asset-pack-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.asset-pack-tab {
+  padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: transparent;
+  color: var(--muted); font-size: 11px; cursor: pointer; text-align: left; line-height: 1.4;
+}
+.asset-pack-tab.is-on { border-color: var(--gold); color: var(--gold); background: rgba(231, 200, 143, 0.12); }
+.asset-pack-folder { margin: 0 0 8px; font-size: 11px; color: var(--muted); word-break: break-all; }
+.asset-pack-folder code { font-family: var(--mono); color: var(--gold-soft); }
+.asset-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; max-height: 236px; overflow: auto; padding: 2px; }
+.asset-choice {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; min-width: 0;
+  border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.03);
+  color: var(--text); font-size: 11px; cursor: pointer; text-align: center;
+}
+.asset-choice:hover { border-color: var(--gold-soft); background: rgba(231, 200, 143, 0.08); }
+.asset-thumb { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 8px; background: rgba(255, 255, 255, 0.04); padding: 4px; }
+.asset-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+@media (max-width: 620px) {
+  .card-editor-row { grid-template-columns: 1fr; gap: 4px; }
+  .card-editor-row .field-label { padding-top: 0; }
+}
 .result-side { padding: 28px; }
 .result-side h1 { margin: 2px 0 10px; font-size: clamp(32px, 4vw, 46px); line-height: 1.15; }
 .field-text { width: 100%; min-height: 92px; margin-top: 8px; font-family: var(--mono); font-size: 12px; line-height: 1.65; word-break: break-all; }

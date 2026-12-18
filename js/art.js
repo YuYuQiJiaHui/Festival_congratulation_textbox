@@ -54,6 +54,47 @@
     } catch (e) { /* fall back to defaults */ }
     return null;
   }
+  function normalizeHex(value) {
+    return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
+  }
+  function hexRgb(hex) {
+    return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+  }
+  function rgbHex(rgb) {
+    return '#' + rgb.map(function (v) { return ('0' + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2); }).join('');
+  }
+  function mixHex(hex, target, ratio) {
+    var a = hexRgb(hex), b = hexRgb(target);
+    return rgbHex([a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio, a[2] + (b[2] - a[2]) * ratio]);
+  }
+  function shadeHex(hex, factor) {
+    return rgbHex(hexRgb(hex).map(function (v) { return v * factor; }));
+  }
+  function luminanceOf(hex) {
+    var c = hexRgb(hex);
+    return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+  }
+  function applyCardPaperColor(pal, value) {
+    var hex = normalizeHex(value);
+    if (!hex) return pal;
+    pal.paper = hex;
+    pal.paperMid = hex;
+    pal.paperLight = mixHex(hex, '#ffffff', 0.32);
+    pal.paperShade = mixHex(hex, '#000000', 0.16);
+    if (luminanceOf(hex) < 0.52) {
+      pal.paperInk = '#f8f2e4';
+      pal.paperInkSoft = '#f3ead8';
+      pal.paperMuted = 'rgba(248,242,228,0.78)';
+      pal.paperFaint = 'rgba(248,242,228,0.58)';
+      pal.accent = '#f2c47b';
+      pal.accentSoft = 'rgba(242,196,123,0.50)';
+      pal.accentLine = 'rgba(242,196,123,0.36)';
+      pal.accentFaint = 'rgba(242,196,123,0.20)';
+      pal.grainDark = '#f6e9cf';
+      pal.wash = 'rgba(255,255,255,0.10)';
+    }
+    return pal;
+  }
   function resolvePalette(data) {
     var theme = resolveTheme(data);
     var art = (theme && theme.art) || {};
@@ -61,6 +102,7 @@
     Object.keys(DEFAULT_PALETTE).forEach(function (key) {
       pal[key] = (art[key] == null || art[key] === '') ? DEFAULT_PALETTE[key] : art[key];
     });
+    if (data && data.card) applyCardPaperColor(pal, data.card.paper);
     return pal;
   }
 
@@ -104,48 +146,50 @@
     ctx.font = (weight || '400') + ' ' + size + 'px ' + family;
     return size;
   }
-  function drawScene(ctx, seedText, pal) {
+  function drawScene(ctx, seedText, pal, width, height) {
     pal = pal || DEFAULT_PALETTE;
-    var g = ctx.createLinearGradient(0, 0, 0, H);
+    var cw = width || W, chh = height || H;
+    var g = ctx.createLinearGradient(0, 0, 0, chh);
     g.addColorStop(0, pal.sceneTop);
     g.addColorStop(0.55, pal.sceneMid);
     g.addColorStop(1, pal.sceneBottom);
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    var rg = ctx.createRadialGradient(830, 180, 10, 830, 180, 560);
+    ctx.fillRect(0, 0, cw, chh);
+    var rg = ctx.createRadialGradient(cw * 0.77, chh * 0.125, 10, cw * 0.77, chh * 0.125, Math.max(cw, chh) * 0.56);
     rg.addColorStop(0, pal.sceneGlowWarm);
     rg.addColorStop(0.5, pal.sceneGlowCool);
     rg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, cw, chh);
     var rnd = prng(seedText || 'shuxia');
     // distant stars
     for (var i = 0; i < 110; i++) {
-      var x = rnd() * W, y = rnd() * H * 0.9, r = rnd() * 1.8 + 0.4;
+      var x = rnd() * cw, y = rnd() * chh * 0.9, r = rnd() * 1.8 + 0.4;
       ctx.globalAlpha = 0.16 + rnd() * 0.5;
       ctx.fillStyle = rnd() > 0.25 ? pal.starCore : pal.gold;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
     // snowy ground haze
-    var ground = ctx.createLinearGradient(0, H - 340, 0, H);
+    var ground = ctx.createLinearGradient(0, chh - 340, 0, chh);
     ground.addColorStop(0, 'rgba(0,0,0,0)');
     ground.addColorStop(1, pal.ground);
     ctx.fillStyle = ground;
-    ctx.fillRect(0, H - 340, W, 340);
+    ctx.fillRect(0, chh - 340, cw, 340);
     // thin frame
     ctx.strokeStyle = pal.frame;
     ctx.lineWidth = 2;
-    roundRect(ctx, 36, 36, W - 72, H - 72, 26);
+    roundRect(ctx, 36, 36, cw - 72, chh - 72, 26);
     ctx.stroke();
     ctx.strokeStyle = pal.frameSoft;
     ctx.lineWidth = 1;
-    roundRect(ctx, 52, 52, W - 104, H - 104, 18);
+    roundRect(ctx, 52, 52, cw - 104, chh - 104, 18);
     ctx.stroke();
   }
-  function drawHeader(ctx, rightText, pal, copy) {
+  function drawHeader(ctx, rightText, pal, copy, width) {
     pal = pal || DEFAULT_PALETTE;
     copy = copy || {};
+    var cw = width || W;
     var brand = copy.brand || '树下';
     var brandEn = copy.brandEn || 'SHUXIA';
     var brandLine = Array.from(brand).join(' ') + '  /  ' + Array.from(brandEn).join(' ');
@@ -160,18 +204,19 @@
       ctx.fillStyle = pal.headerMuted;
       ctx.font = '400 22px ' + SANS;
       var t = rightText.length > 18 ? rightText.slice(0, 18) + '…' : rightText;
-      ctx.fillText(t, W - 84, 92);
+      ctx.fillText(t, cw - 84, 92);
     }
     ctx.restore();
   }
-  function drawFooter(ctx, text, pal) {
+  function drawFooter(ctx, text, pal, height) {
     pal = pal || DEFAULT_PALETTE;
+    var chh = height || H;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.footerMuted;
     ctx.font = '400 18px ' + SANS;
-    ctx.fillText(text, W / 2, H - 78);
+    ctx.fillText(text, W / 2, chh - 78);
     ctx.restore();
   }
   function drawLanternMotif(ctx, cx, baseY, height, alpha, pal) {
@@ -333,6 +378,35 @@
     5: [[170, 310, 125, -12], [360, 610, 150, 5], [520, 320, 125, 8], [700, 610, 155, -5], [850, 360, 115, 12]],
     6: [[150, 290, 120, -12], [330, 580, 135, 6], [500, 320, 110, 10], [660, 580, 140, -6], [825, 320, 130, 8], [880, 640, 95, 16]]
   };
+  var REAL_CARD_RATIOS = [
+    { id: '3:4', label: '3 : 4', w: 3, h: 4, hint: '经典竖卡' },
+    { id: '4:5', label: '4 : 5', w: 4, h: 5, hint: '稍短竖卡' },
+    { id: '1:1', label: '1 : 1', w: 1, h: 1, hint: '方卡' },
+    { id: '9:16', label: '9 : 16', w: 9, h: 16, hint: '长竖卡' }
+  ];
+  var MAX_DECORATIONS = 12;
+  function getCardRatio(id) {
+    for (var i = 0; i < REAL_CARD_RATIOS.length; i++) if (REAL_CARD_RATIOS[i].id === id) return REAL_CARD_RATIOS[i];
+    return null;
+  }
+  function cardLayout(card) {
+    var ratio = getCardRatio(card && card.ratio) || REAL_CARD_RATIOS[0];
+    var height = Math.round(W * ratio.h / ratio.w);
+    var ch = height - 230;
+    var qy = CARD_Y + ch - 34 - 400;
+    return {
+      ratio: ratio.id, W: W, H: height, S: 2.5,
+      cx: 70, cy: 122, cw: 940, ch: ch,
+      qrX: 134, qrY: qy, qrSize: 400,
+      zone: { xMin: 130, xMax: 950, yMin: 302, yMax: qy - 41 }
+    };
+  }
+  function mapStickerLayout(lay, zone) {
+    var z = zone || STICKER_ZONE;
+    var nx = (CARD_X + lay[0] - STICKER_ZONE.xMin) / (STICKER_ZONE.xMax - STICKER_ZONE.xMin);
+    var ny = (CARD_Y + lay[1] - STICKER_ZONE.yMin) / (STICKER_ZONE.yMax - STICKER_ZONE.yMin);
+    return [z.xMin + nx * (z.xMax - z.xMin), z.yMin + ny * (z.yMax - z.yMin), lay[2], lay[3]];
+  }
   var stickerThumbCache = {};
   function isSticker(id) {
     for (var i = 0; i < STICKERS.length; i++) if (STICKERS[i].id === id) return true;
@@ -341,16 +415,19 @@
   function numOr(value, fallback) {
     return typeof value === 'number' && isFinite(value) ? value : fallback;
   }
-  function clampSticker(sticker) {
+  function clampSticker(sticker, zone) {
     if (!sticker || !isSticker(sticker.id)) return null;
-    var size = Math.min(MAX_STICKER_SIZE, Math.max(MIN_STICKER_SIZE, numOr(sticker.s, 160)));
+    var z = zone || STICKER_ZONE;
+    var zW = z.xMax - z.xMin, zH = z.yMax - z.yMin;
+    var maxSize = Math.min(MAX_STICKER_SIZE, Math.max(MIN_STICKER_SIZE, Math.min(zW, zH) / 1.06));
+    var size = Math.min(maxSize, Math.max(MIN_STICKER_SIZE, numOr(sticker.s, 160)));
     var radius = size * 0.53;
-    var minX = STICKER_ZONE.xMin + radius, maxX = STICKER_ZONE.xMax - radius;
-    var minY = STICKER_ZONE.yMin + radius, maxY = STICKER_ZONE.yMax - radius;
-    var x = numOr(sticker.x, (STICKER_ZONE.xMin + STICKER_ZONE.xMax) / 2);
-    var y = numOr(sticker.y, (STICKER_ZONE.yMin + STICKER_ZONE.yMax) / 2);
-    x = minX > maxX ? (STICKER_ZONE.xMin + STICKER_ZONE.xMax) / 2 : Math.min(maxX, Math.max(minX, x));
-    y = minY > maxY ? (STICKER_ZONE.yMin + STICKER_ZONE.yMax) / 2 : Math.min(maxY, Math.max(minY, y));
+    var minX = z.xMin + radius, maxX = z.xMax - radius;
+    var minY = z.yMin + radius, maxY = z.yMax - radius;
+    var x = numOr(sticker.x, (z.xMin + z.xMax) / 2);
+    var y = numOr(sticker.y, (z.yMin + z.yMax) / 2);
+    x = minX > maxX ? (z.xMin + z.xMax) / 2 : Math.min(maxX, Math.max(minX, x));
+    y = minY > maxY ? (z.yMin + z.yMax) / 2 : Math.min(maxY, Math.max(minY, y));
     return {
       id: sticker.id,
       x: Math.round(x * 100) / 100,
@@ -359,7 +436,8 @@
       r: Math.round(numOr(sticker.r, 0) * 10) / 10
     };
   }
-  function normalizeStickers(list) {
+  function normalizeStickers(list, zone) {
+    var z = zone || STICKER_ZONE;
     var out = [];
     if (!Array.isArray(list)) return out;
     var seen = {}, legacy = [];
@@ -378,21 +456,22 @@
     var layout = STICKER_LAYOUTS[out.length] || [];
     for (var j = 0; j < out.length; j++) {
       if (out[j]._legacy) {
-        var lay = layout[j] || STICKER_LAYOUTS[1][0];
-        out[j] = { id: out[j].id, x: CARD_X + lay[0], y: CARD_Y + lay[1], s: lay[2], r: lay[3] };
+        var mapped = mapStickerLayout(layout[j] || STICKER_LAYOUTS[1][0], z);
+        out[j] = { id: out[j].id, x: mapped[0], y: mapped[1], s: mapped[2], r: mapped[3] };
       }
     }
-    for (var k = 0; k < out.length; k++) out[k] = clampSticker(out[k]);
+    for (var k = 0; k < out.length; k++) out[k] = clampSticker(out[k], z);
     return out;
   }
-  function addSticker(list, id) {
-    var out = normalizeStickers(list);
+  function addSticker(list, id, zone) {
+    var z = zone || STICKER_ZONE;
+    var out = normalizeStickers(list, z);
     if (!isSticker(id) || out.length >= MAX_STICKERS || out.some(function (s) { return s.id === id; })) return out;
-    var layout = STICKER_LAYOUTS[out.length + 1] || STICKER_LAYOUTS[MAX_STICKERS];
+    var layout = (STICKER_LAYOUTS[out.length + 1] || STICKER_LAYOUTS[MAX_STICKERS]).map(function (lay) { return mapStickerLayout(lay, z); });
     var chosen = null;
     for (var i = 0; i < layout.length; i++) {
       var candidate = layout[i];
-      var cx = CARD_X + candidate[0], cy = CARD_Y + candidate[1];
+      var cx = candidate[0], cy = candidate[1];
       var clear = true;
       for (var j = 0; j < out.length; j++) {
         var other = out[j];
@@ -401,12 +480,13 @@
       }
       if (clear) { chosen = candidate; break; }
     }
-    var lay = chosen || layout[out.length] || STICKER_LAYOUTS[1][0];
-    out.push(clampSticker({ id: id, x: CARD_X + lay[0], y: CARD_Y + lay[1], s: lay[2], r: lay[3] }));
+    var lay = chosen || layout[out.length] || mapStickerLayout(STICKER_LAYOUTS[1][0], z);
+    out.push(clampSticker({ id: id, x: lay[0], y: lay[1], s: lay[2], r: lay[3] }, z));
     return out;
   }
-  function syncStickerSelection(previous, ids) {
-    var prev = normalizeStickers(previous);
+  function syncStickerSelection(previous, ids, zone) {
+    var z = zone || STICKER_ZONE;
+    var prev = normalizeStickers(previous, z);
     var wanted = [];
     if (Array.isArray(ids)) {
       for (var i = 0; i < ids.length; i++) {
@@ -416,9 +496,224 @@
     var out = [];
     for (var j = 0; j < prev.length; j++) if (wanted.indexOf(prev[j].id) >= 0) out.push(prev[j]);
     for (var k = 0; k < wanted.length; k++) {
-      if (!out.some(function (s) { return s.id === wanted[k]; }) && out.length < MAX_STICKERS) out = addSticker(out, wanted[k]);
+      if (!out.some(function (s) { return s.id === wanted[k]; }) && out.length < MAX_STICKERS) out = addSticker(out, wanted[k], z);
     }
     return out;
+  }
+  function remapStickers(stickers, fromZone, toZone) {
+    var fz = fromZone || STICKER_ZONE, tz = toZone || STICKER_ZONE;
+    var list = normalizeStickers(stickers, fz);
+    return list.map(function (s) {
+      var nx = (s.x - fz.xMin) / (fz.xMax - fz.xMin);
+      var ny = (s.y - fz.yMin) / (fz.yMax - fz.yMin);
+      return clampSticker({ id: s.id, x: tz.xMin + nx * (tz.xMax - tz.xMin), y: tz.yMin + ny * (tz.yMax - tz.yMin), s: s.s, r: s.r }, tz);
+    });
+  }
+
+  // ---------- Card asset packs (all local files; declaration only) ----------
+  var THEME_ASSET_DEFS = [
+    { id: 'christmas', label: '圣诞夜 · assets/themes/christmas', items: [
+      { id: 'scene-hills', label: '雪丘', file: 'scene-hills.svg', w: 1600, h: 520 },
+      { id: 'scene-pines', label: '松林', file: 'scene-pines.svg', w: 420, h: 640 },
+      { id: 'scene-snowfield', label: '雪地', file: 'scene-snowfield.svg', w: 1600, h: 300 },
+      { id: 'scene-garland', label: '彩灯花环', file: 'scene-garland.svg', w: 1000, h: 190 },
+      { id: 'scene-cabin', label: '暖窗木屋', file: 'scene-cabin.svg', w: 480, h: 380 },
+      { id: 'scene-gifts', label: '礼物堆', file: 'scene-gifts.svg', w: 460, h: 280 },
+      { id: 'scene-wreath', label: '花环', file: 'scene-wreath.svg', w: 220, h: 260 },
+      { id: 'favicon', label: '小树徽章', file: 'favicon.svg', w: 64, h: 64 }
+    ] },
+    { id: 'newyear', label: '灯火夜 · assets/themes/newyear', items: [
+      { id: 'scene-fireworks', label: '烟花', file: 'scene-fireworks.svg', w: 1600, h: 520 },
+      { id: 'scene-mountains', label: '远山', file: 'scene-mountains.svg', w: 1600, h: 500 },
+      { id: 'scene-pavilion', label: '楼阁', file: 'scene-pavilion.svg', w: 620, h: 430 },
+      { id: 'scene-river', label: '灯河', file: 'scene-river.svg', w: 1600, h: 300 },
+      { id: 'scene-boat', label: '灯船', file: 'scene-boat.svg', w: 240, h: 140 },
+      { id: 'scene-reeds', label: '芦苇', file: 'scene-reeds.svg', w: 1600, h: 260 },
+      { id: 'scene-plum', label: '梅枝', file: 'scene-plum.svg', w: 1600, h: 420 },
+      { id: 'favicon', label: '灯笼徽章', file: 'favicon.svg', w: 64, h: 64 }
+    ] }
+  ];
+  var assetPackCache = null;
+  var assetImageCache = {};
+  var emojiDataCache = {};
+  function symbolDataUrl(id) {
+    if (typeof document === 'undefined') return '';
+    var sym = document.getElementById('orn-' + id);
+    if (!sym) return '';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">' + sym.innerHTML + '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function emojiDataUrl(emoji) {
+    if (emojiDataCache[emoji]) return emojiDataCache[emoji];
+    if (typeof document === 'undefined') return '';
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
+    ctx.fillText(emoji, 64, 68);
+    var url = c.toDataURL('image/png');
+    emojiDataCache[emoji] = url;
+    return url;
+  }
+  function cardAssetPacks() {
+    if (assetPackCache) return assetPackCache;
+    var packs = [];
+    THEME_ASSET_DEFS.forEach(function (def) {
+      var pack = { id: def.id, label: def.label, folder: 'assets/themes/' + def.id + '/', items: [] };
+      def.items.forEach(function (it) {
+        pack.items.push({ id: it.id, pack: def.id, label: it.label, src: 'assets/themes/' + def.id + '/' + it.file, w: it.w, h: it.h });
+      });
+      packs.push(pack);
+    });
+    var core = root.ShuxiaCore;
+    var ornItems = [];
+    ((core && core.ORNAMENTS) || []).forEach(function (o) {
+      var src = symbolDataUrl(o.id);
+      if (src) ornItems.push({ id: 'orn-' + o.id, pack: 'ornaments', label: o.label, src: src, w: 40, h: 40 });
+    });
+    if (ornItems.length) packs.push({ id: 'ornaments', label: '挂饰图标 · index.html 内联', folder: 'index.html · <symbol>', items: ornItems });
+    var emojiItems = [];
+    try {
+      var themes = root.ShuxiaThemes;
+      if (themes && themes.list) {
+        themes.list().forEach(function (info) {
+          var full = themes.get(info.id);
+          if (!full || !full.emoji || full.emoji.review !== 'approved' || !Array.isArray(full.emoji.items)) return;
+          full.emoji.items.forEach(function (ch, i) {
+            var src = emojiDataUrl(ch);
+            if (src) emojiItems.push({ id: 'emoji-' + i + '-' + ch.codePointAt(0).toString(16), pack: 'emoji', label: ch + ' ' + (full.name || ''), src: src, w: 128, h: 128 });
+          });
+        });
+      }
+    } catch (e) { /* no emoji if registry is not ready */ }
+    if (emojiItems.length) packs.push({ id: 'emoji', label: '主题 emoji · 已审核', folder: '主题配置 emoji (approved)', items: emojiItems });
+    assetPackCache = packs;
+    return packs;
+  }
+  function findAsset(packId, assetId) {
+    var packs = cardAssetPacks();
+    for (var i = 0; i < packs.length; i++) {
+      if (packs[i].id !== packId) continue;
+      for (var j = 0; j < packs[i].items.length; j++) if (packs[i].items[j].id === assetId) return packs[i].items[j];
+    }
+    return null;
+  }
+  function normalizeCard(raw) {
+    var card = { ratio: '3:4', paper: '', decorations: [] };
+    if (raw && typeof raw === 'object') {
+      var ratio = getCardRatio(raw.ratio);
+      if (ratio) card.ratio = ratio.id;
+      var paper = normalizeHex(raw.paper);
+      if (paper) card.paper = paper;
+      card.decorations = normalizeDecorations(raw.decorations, cardLayout(card));
+    }
+    return card;
+  }
+  function clampDecoration(item, layout, asset) {
+    if (!item) return null;
+    var a = asset || findAsset(item.pack, item.asset);
+    if (!a) return null;
+    var L = layout || cardLayout(null);
+    var z = L.zone;
+    var aspect = (a.h || 1) / (a.w || 1);
+    var maxW = Math.min(z.xMax - z.xMin, (z.yMax - z.yMin) / aspect);
+    if (!(maxW > 0)) return null;
+    var minW = Math.min(40, maxW);
+    var w = Math.min(maxW, Math.max(minW, numOr(item.w, maxW * 0.38)));
+    var h = w * aspect;
+    var halfW = w / 2, halfH = h / 2;
+    var minX = z.xMin + halfW, maxX = z.xMax - halfW;
+    var minY = z.yMin + halfH, maxY = z.yMax - halfH;
+    var x = numOr(item.x, (z.xMin + z.xMax) / 2);
+    var y = numOr(item.y, (z.yMin + z.yMax) / 2);
+    x = minX > maxX ? (z.xMin + z.xMax) / 2 : Math.min(maxX, Math.max(minX, x));
+    y = minY > maxY ? (z.yMin + z.yMax) / 2 : Math.min(maxY, Math.max(minY, y));
+    return {
+      uid: typeof item.uid === 'string' && item.uid ? item.uid : 'deco',
+      pack: item.pack, asset: item.asset,
+      x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100,
+      w: Math.round(w * 100) / 100, r: Math.round(numOr(item.r, 0) * 10) / 10
+    };
+  }
+  function normalizeDecorations(list, layout) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    var seen = {};
+    for (var i = 0; i < list.length && out.length < MAX_DECORATIONS; i++) {
+      var raw = list[i];
+      if (!raw || typeof raw !== 'object') continue;
+      var pack = typeof raw.pack === 'string' ? raw.pack : '';
+      var asset = typeof raw.asset === 'string' ? raw.asset : '';
+      var a = findAsset(pack, asset);
+      if (!a) continue;
+      var uid = typeof raw.uid === 'string' && raw.uid ? raw.uid : ('deco-' + i);
+      if (seen[uid]) uid = uid + '-' + i;
+      seen[uid] = true;
+      var item = clampDecoration({ uid: uid, pack: pack, asset: asset, x: raw.x, y: raw.y, w: raw.w, r: raw.r }, layout, a);
+      if (item) out.push(item);
+    }
+    return out;
+  }
+  function addDecoration(list, pack, assetId, layout) {
+    var L = layout || cardLayout(null);
+    var out = normalizeDecorations(list, L);
+    if (out.length >= MAX_DECORATIONS) return out;
+    var a = findAsset(pack, assetId);
+    if (!a) return out;
+    var z = L.zone;
+    var aspect = (a.h || 1) / (a.w || 1);
+    var maxW = Math.min(z.xMax - z.xMin, (z.yMax - z.yMin) / aspect);
+    var w = Math.max(Math.min(40, maxW), Math.min(maxW, Math.min(240, (z.xMax - z.xMin) * 0.22)));
+    var spots = [[-0.08, -0.06], [0.08, 0.04], [-0.12, 0.10], [0.12, -0.10], [0, 0.12], [0, -0.12]];
+    var spot = spots[out.length % spots.length];
+    var cx = (z.xMin + z.xMax) / 2 + (z.xMax - z.xMin) * spot[0];
+    var cy = (z.yMin + z.yMax) / 2 + (z.yMax - z.yMin) * spot[1];
+    var uid = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    var added = clampDecoration({ uid: uid, pack: pack, asset: assetId, x: cx, y: cy, w: w, r: 0 }, L, a);
+    if (added) out.push(added);
+    return out;
+  }
+  function remapDecoration(dec, fromLayout, toLayout) {
+    var fz = (fromLayout || cardLayout(null)).zone, tz = (toLayout || cardLayout(null)).zone;
+    var nx = (dec.x - fz.xMin) / (fz.xMax - fz.xMin);
+    var ny = (dec.y - fz.yMin) / (fz.yMax - fz.yMin);
+    return clampDecoration({
+      uid: dec.uid, pack: dec.pack, asset: dec.asset,
+      x: tz.xMin + nx * (tz.xMax - tz.xMin), y: tz.yMin + ny * (tz.yMax - tz.yMin),
+      w: dec.w, r: dec.r
+    }, toLayout, findAsset(dec.pack, dec.asset));
+  }
+  function loadAssetImage(asset) {
+    if (!asset || !asset.src) return Promise.reject(new Error('素材未找到。'));
+    if (assetImageCache[asset.src]) return assetImageCache[asset.src];
+    var p = new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('素材加载失败：' + asset.label)); };
+      img.src = asset.src;
+    });
+    assetImageCache[asset.src] = p;
+    return p;
+  }
+  function loadDecorationImages(decorations) {
+    return Promise.all((decorations || []).map(function (d) {
+      var a = findAsset(d.pack, d.asset);
+      if (!a) return Promise.resolve(null);
+      return loadAssetImage(a).then(function (img) { return { img: img, asset: a }; }).catch(function () { return null; });
+    }));
+  }
+  function drawCardDecoration(ctx, d, loaded) {
+    if (!loaded || !loaded.img) return;
+    var aspect = (loaded.asset.h || 1) / (loaded.asset.w || 1);
+    var h = d.w * aspect;
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate((d.r || 0) * Math.PI / 180);
+    ctx.drawImage(loaded.img, -d.w / 2, -h / 2, d.w, h);
+    ctx.restore();
   }
   function drawSticker(ctx, id, cx, cy, size, angle) {
     if (!isSticker(id)) return;
@@ -624,21 +919,23 @@
     function p(n) { return n < 10 ? '0' + n : String(n); }
     return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
   }
-  function makeMessageCard(data) {
+  async function makeMessageCard(data) {
     data = data || {};
-    var pal = resolvePalette(data);
+    var card = normalizeCard(data.card);
+    var layout = cardLayout(card);
+    var pal = resolvePalette({ card: card, themeId: data.themeId, styleId: data.styleId });
     var theme = resolveTheme(data);
     var copy = (theme && theme.copy) || {};
     // 2.5x device scale keeps the long-payload QR at 4-5 pixels per module.
-    var S = 2.5;
+    var S = layout.S;
     var c = document.createElement('canvas');
-    c.width = Math.round(W * S);
-    c.height = Math.round(H * S);
+    c.width = Math.round(layout.W * S);
+    c.height = Math.round(layout.H * S);
     var ctx = c.getContext('2d');
     ctx.scale(S, S);
-    drawScene(ctx, data.field ? String(data.field).slice(0, 64) : 'message', pal);
-    drawHeader(ctx, '', pal, copy);
-    var cx = 70, cy = 122, cw = 940, ch = 1210;
+    drawScene(ctx, data.field ? String(data.field).slice(0, 64) : 'message', pal, layout.W, layout.H);
+    drawHeader(ctx, '', pal, copy, layout.W);
+    var cx = layout.cx, cy = layout.cy, cw = layout.cw, ch = layout.ch;
     var ix = cx + 64, right = cx + cw - 64, iw = right - ix;
     // --- paper card ---
     ctx.save();
@@ -673,8 +970,10 @@
     ctx.fillStyle = wash;
     ctx.fillRect(cx, cy, cw, ch);
     // A quiet brand watermark under the stickers.
-    if (theme && theme.id === 'newyear') drawLanternMotif(ctx, cx + cw * 0.80, cy + 700, 360, 0.045, pal);
-    else drawTreeSilhouette(ctx, cx + cw * 0.80, cy + 670, 360, 0.045, pal);
+    var wmH = Math.max(140, Math.min(360, layout.zone.yMax - layout.zone.yMin + 100));
+    var wmBase = Math.min(cy + (theme && theme.id === 'newyear' ? 700 : 670), layout.qrY - 48);
+    if (theme && theme.id === 'newyear') drawLanternMotif(ctx, cx + cw * 0.80, wmBase, wmH, 0.045, pal);
+    else drawTreeSilhouette(ctx, cx + cw * 0.80, wmBase, wmH, 0.045, pal);
     ctx.restore();
     ctx.save();
     ctx.strokeStyle = pal.accentSoft;
@@ -711,16 +1010,20 @@
       ctx.restore();
     }
     rule(cy + 152);
-    // --- stickers (optional; positions and sizes are stored in card coordinates) ---
-    var stickers = normalizeStickers(data.stickers);
+    // --- free decorations from local asset packs ---
+    var decorations = card.decorations;
+    var loadedDecorations = await loadDecorationImages(decorations);
+    for (var d = 0; d < decorations.length; d++) drawCardDecoration(ctx, decorations[d], loadedDecorations[d]);
+    // --- fixed stickers (optional; positions and sizes are stored in card coordinates) ---
+    var stickers = normalizeStickers(data.stickers, layout.zone);
     for (var st = 0; st < stickers.length; st++) {
       var sticker = stickers[st];
       drawSticker(ctx, sticker.id, sticker.x, sticker.y, sticker.s, sticker.r);
     }
-    rule(cy + 752);
+    rule(layout.qrY - 24);
     // --- QR seal / footer ---
-    var qrSize = 400;
-    var qy = cy + 776;
+    var qrSize = layout.qrSize;
+    var qy = layout.qrY;
     drawQrPanel(ctx, data.field, ix, qy, qrSize, { scale: S }, pal);
     var fx = ix + qrSize + 38;
     ctx.save();
@@ -747,7 +1050,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = pal.caption;
     ctx.font = '400 24px ' + SANS;
-    ctx.fillText(copy.cardCaption || '把这张贺卡发给树主 · 树主在《树下》里上传图片就能拆开', W / 2, 1368);
+    ctx.fillText(copy.cardCaption || '把这张贺卡发给树主 · 树主在《树下》里上传图片就能拆开', layout.W / 2, layout.H - 72);
     ctx.restore();
     return c;
   }
@@ -921,6 +1224,20 @@
     STICKER_ZONE: STICKER_ZONE,
     MIN_STICKER_SIZE: MIN_STICKER_SIZE,
     MAX_STICKER_SIZE: MAX_STICKER_SIZE,
+    CARD_WIDTH: W,
+    CARD_RATIOS: REAL_CARD_RATIOS,
+    MAX_DECORATIONS: MAX_DECORATIONS,
+    getCardRatio: getCardRatio,
+    cardLayout: cardLayout,
+    normalizeCard: normalizeCard,
+    normalizeHex: normalizeHex,
+    cardAssetPacks: cardAssetPacks,
+    findAsset: findAsset,
+    normalizeDecorations: normalizeDecorations,
+    clampDecoration: clampDecoration,
+    addDecoration: addDecoration,
+    remapDecoration: remapDecoration,
+    remapStickers: remapStickers,
     isSticker: isSticker,
     normalizeStickers: normalizeStickers,
     clampSticker: clampSticker,
