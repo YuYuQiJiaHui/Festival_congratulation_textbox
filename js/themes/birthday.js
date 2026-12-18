@@ -5,8 +5,8 @@
  *
  * 生日主题「岁时」，品牌「岁时 / SUISHI」。
  * 目前先接入两个样式：
- *   - spring 春日森系（ins 花拱、野餐、奶油白与鼠尾草绿）
- *   - autumn 秋日暖信（枫叶、南瓜、蜂蜜色与旧木色）
+ *   - spring 春日森系（蓝天风筝、花海、蝴蝶与鼠尾草绿）
+ *   - autumn 秋日暖信（右侧银杏树、金色树冠、银杏叶与蜂蜜色）
  * 夏季与冬季样式留待之后补充。所有素材均为本地 SVG/CSS。
  */
 (function () {
@@ -97,11 +97,11 @@
     },
     background: {
       css: 'radial-gradient(ellipse 70% 50% at 76% 12%, rgba(246, 206, 163, 0.62), transparent 65%), radial-gradient(ellipse 62% 46% at 8% 28%, rgba(155, 185, 155, 0.30), transparent 70%), linear-gradient(180deg, #f8f2e5 0%, #eef0df 55%, #dde6d3 100%)',
-      scene: 'birthday-spring-garden',
+      scene: 'birthday-spring-flowersea',
       layers: [
         { type: 'div', className: 'scene-birthday-sun scene-spring-sun' },
         { type: 'div', className: 'scene-birthday-haze scene-spring-haze' },
-        { type: 'image', src: 'spring/scene-meadow.svg', className: 'scene-spring-meadow' }
+        { type: 'image', src: 'spring/scene-flowersea.svg', className: 'scene-spring-flower' }
       ],
       hero: {
         garland: 'spring/floral-garland.svg',
@@ -114,7 +114,7 @@
       {
         id: 'spring',
         name: '春日森系',
-        description: '花拱、野餐篮和一口很轻的春天',
+        description: '蓝天、风筝、春日花海和飞舞的蝴蝶',
         stage: 'birthday-spring',
         icons: { mark: 'flower', object: 'flower', favicon: 'assets/themes/birthday/spring/favicon.svg' },
         ornaments: ['flower', 'star', 'envelope', 'candy', 'moon', 'snowflake', 'ball'],
@@ -127,7 +127,7 @@
         },
         copy: {
           homeTitleHtml: '把祝愿<br>写进春天里。',
-          homeLead: '种一页只属于你的生日信笺。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手挂上花墙。',
+          homeLead: '种一页只属于你的生日信笺。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手放飞进花海。',
           eyebrow: 'SUISHI · 岁时',
           homePrimary: '写下第一页',
           homeReturn: '回到我的生日页',
@@ -135,20 +135,20 @@
           howSteps: [
             ['种下一岁', '生日页和私钥在你的浏览器里生成，只存在这台设备上。'],
             ['把邀请发给朋友', '朋友打开链接或扫海报，写下一封生日祝福，并封进一张贺卡。'],
-            ['把信挂上花墙', '朋友把生成的贺卡或密文字段发给你；你上传图片或粘贴字段，信就会挂上花墙。']
+            ['把信放飞进花海', '朋友把生成的贺卡或密文字段发给你；你上传图片或粘贴字段，信就会飞进花海。']
           ],
-          inboxTitle: '花墙上的信',
-          stageCaption: '点开一朵花，读一封信',
-          emptyTitle: '花墙还空着',
-          emptyHint: '把邀请发给朋友，等他们把生日祝福寄回来；导入后，花墙上就会多一朵属于你的花。',
+          inboxTitle: '花海里的蝴蝶',
+          stageCaption: '点一只蝴蝶，读一封信',
+          emptyTitle: '花海还空着',
+          emptyHint: '把邀请发给朋友，等他们把生日祝福寄回来；导入后，花海里就会多一只蝴蝶。',
           inviteCta: '写一封生日祝福',
-          inviteDesc: '这面花墙还空着。写下一份生日祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给寿星。',
+          inviteDesc: '这片花海还空着。写下一份生日祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给寿星。',
           inviteSubtitle: '写一份生日祝福',
           invitePosterCta: '扫一扫，写一封生日祝福',
-          invitePrivacy: '没有账号，不用下载，也不会把你的信上传到任何服务器。写好后，把生成的贺卡或密文字段发给寿星，才算挂上花墙。',
-          sideNote: '邀请朋友打开链接，写下一封寄给你的生日祝福。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会挂上花墙。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或名字。',
-          hangPhrase: '挂上花墙',
-          hangButton: '挂到花墙',
+          invitePrivacy: '没有账号，不用下载，也不会把你的信上传到任何服务器。写好后，把生成的贺卡或密文字段发给寿星，才算把祝福放飞进花海。',
+          sideNote: '邀请朋友打开链接，写下一封寄给你的生日祝福。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会飞进花海。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或名字。',
+          hangPhrase: '放飞进花海',
+          hangButton: '放进花海',
           createLabel: '写下第一页',
           createBusyLabel: '正在写下…',
           createDoneLabel: '写下第一页',
@@ -161,9 +161,9 @@
           cardRecipientFallback: '寿星',
           cardOwnerLine1: '把这张贺卡交给寿星',
           cardOwnerLine2: '寿星在《岁时》上传这张图片，',
-          cardOwnerLine3: '信就会挂上花墙。',
+          cardOwnerLine3: '信就会飞进花海。',
           footerTagline: '本地优先的生日信笺',
-          promoLead: '朋友写下祝福，封进一张贺卡；你把它挂进自己的花墙。',
+          promoLead: '朋友写下祝福，封进一张贺卡；你把它放进自己的花海。',
           promoQrCta: '扫码，写下你的第一岁',
           promoFooter: '所有数据只存在你的浏览器里 · 请先备份你的生日页'
         }
@@ -171,7 +171,7 @@
       {
         id: 'autumn',
         name: '秋日暖信',
-        description: '枫叶、南瓜和一张暖烘烘的生日长桌',
+        description: '银杏树从右侧长出，金色叶子铺满顶部',
         stage: 'birthday-autumn',
         icons: { mark: 'leaf', object: 'leaf', favicon: 'assets/themes/birthday/autumn/favicon.svg' },
         ornaments: ['leaf', 'star', 'envelope', 'candy', 'moon', 'snowflake', 'ball', 'bell'],
@@ -206,16 +206,16 @@
         },
         background: {
           css: 'radial-gradient(ellipse 70% 50% at 78% 10%, rgba(244, 197, 142, 0.66), transparent 65%), radial-gradient(ellipse 55% 42% at 12% 32%, rgba(204, 135, 92, 0.22), transparent 70%), linear-gradient(180deg, #f7eddc 0%, #f0dfc5 55%, #dfc5a2 100%)',
-          scene: 'birthday-autumn-table',
+          scene: 'birthday-autumn-ginkgo',
           layers: [
             { type: 'div', className: 'scene-birthday-sun scene-autumn-sun' },
             { type: 'div', className: 'scene-birthday-haze scene-autumn-haze' },
-            { type: 'image', src: 'autumn/scene-hills.svg', className: 'scene-autumn-hills' }
+            { type: 'image', src: 'autumn/scene-ginkgo.svg', className: 'scene-autumn-ginkgo' }
           ],
           hero: {
-            garland: 'autumn/autumn-garland.svg',
-            wreath: 'autumn/autumn-wreath.svg',
-            gifts: 'autumn/pumpkin-pile.svg'
+            garland: 'autumn/ginkgo-garland.svg',
+            wreath: 'autumn/ginkgo-wreath.svg',
+            gifts: 'autumn/ginkgo-pile.svg'
           }
         },
         snow: {
@@ -227,27 +227,27 @@
         },
         copy: {
           homeTitleHtml: '把生日<br>写进秋天里。',
-          homeLead: '摆一桌只属于你的生日信笺。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手摆上秋日长桌。',
+          homeLead: '种一棵只属于你的生日树。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手挂上银杏树。',
           homePrimary: '写下第一页',
           homeReturn: '回到我的生日页',
           homeSecondary: '再写一页',
           howSteps: [
             ['铺开一岁', '生日页和私钥在你的浏览器里生成，只存在这台设备上。'],
             ['把邀请发给朋友', '朋友打开链接或扫海报，写下一封生日祝福，并封进一张贺卡。'],
-            ['把信摆上长桌', '朋友把生成的贺卡或密文字段发给你；你上传图片或粘贴字段，信就会落在秋日长桌上。']
+            ['把信挂上银杏树', '朋友把生成的贺卡或密文字段发给你；你上传图片或粘贴字段，信就会落在银杏树上。']
           ],
-          inboxTitle: '秋日长桌上的信',
-          stageCaption: '翻一张秋笺，读一封信',
-          emptyTitle: '秋日长桌还空着',
-          emptyHint: '把邀请发给朋友，等他们把生日祝福寄回来；导入后，信就会落在长桌上。',
+          inboxTitle: '银杏树上的信',
+          stageCaption: '拾起一片银杏叶，读一封信',
+          emptyTitle: '银杏树还空着',
+          emptyHint: '把邀请发给朋友，等他们把生日祝福寄回来；导入后，树上就会多一片银杏叶。',
           inviteCta: '写一封生日祝福',
-          inviteDesc: '这张秋日长桌还空着。写下一份生日祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给寿星。',
+          inviteDesc: '这棵银杏树还空着。写下一份生日祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给寿星。',
           inviteSubtitle: '写一份生日祝福',
           invitePosterCta: '扫一扫，写一封生日祝福',
-          invitePrivacy: '没有账号，不用下载，也不会把你的信上传到任何服务器。写好后，把生成的贺卡或密文字段发给寿星，才算摆上长桌。',
-          sideNote: '邀请朋友打开链接，写下一封寄给你的生日祝福。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会落在秋日长桌上。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或名字。',
-          hangPhrase: '摆上秋日长桌',
-          hangButton: '摆上长桌',
+          invitePrivacy: '没有账号，不用下载，也不会把你的信上传到任何服务器。写好后，把生成的贺卡或密文字段发给寿星，才算把祝福挂上银杏树。',
+          sideNote: '邀请朋友打开链接，写下一封寄给你的生日祝福。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会落在银杏树上。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或名字。',
+          hangPhrase: '挂上银杏树',
+          hangButton: '挂上银杏树',
           createLabel: '写下第一页',
           createBusyLabel: '正在写下…',
           createDoneLabel: '写下第一页',
@@ -260,9 +260,9 @@
           cardRecipientFallback: '寿星',
           cardOwnerLine1: '把这张贺卡交给寿星',
           cardOwnerLine2: '寿星在《岁时》上传这张图片，',
-          cardOwnerLine3: '信就会落在秋日长桌上。',
+          cardOwnerLine3: '信就会落在银杏树上。',
           footerTagline: '本地优先的生日信笺',
-          promoLead: '朋友写下祝福，封进一张贺卡；你把它收进自己的生日长桌。',
+          promoLead: '朋友写下祝福，封进一张贺卡；你把它挂进自己的银杏树。',
           promoQrCta: '扫码，写下你的第一岁',
           promoFooter: '所有数据只存在你的浏览器里 · 请先备份你的生日页'
         }
@@ -282,7 +282,7 @@
       plantedLabel: '写于',
       shareTitle: '邀请朋友来写祝福',
       homeTitleHtml: '把祝愿<br>写进春天里。',
-      homeLead: '种一页只属于你的生日信笺。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手挂上花墙。',
+      homeLead: '种一页只属于你的生日信笺。朋友写下的每一个字，会被封进一张可以寄出的贺卡，再由你亲手放飞进花海。',
       homePrimary: '写下第一页',
       homeReturn: '回到我的生日页',
       homeSecondary: '再写一页',
@@ -293,24 +293,24 @@
       howSteps: [
         ['种下一岁', '生日页和私钥在你的浏览器里生成，只存在这台设备上。'],
         ['把邀请发给朋友', '朋友打开链接或扫海报，写下一封生日祝福，并封进一张贺卡。'],
-        ['把信挂上花墙', '朋友把生成的贺卡或密文字段发给你；你上传图片或粘贴字段，信就会挂上花墙。']
+        ['把信放飞进花海', '朋友把生成的贺卡或密文字段发给你；你上传图片或粘贴字段，信就会飞进花海。']
       ],
       calloutTitle: '把《岁时》分享给朋友',
       calloutText: '宣传海报上的二维码只编码本站地址；它由你的浏览器本地生成，不经过任何第三方，也不会写死域名。',
-      inboxTitle: '花墙上的信',
-      stageCaption: '点开一朵花，读一封信',
-      emptyTitle: '花墙还空着',
-      emptyHint: '把邀请发给朋友，等他们把生日祝福寄回来；导入后，花墙上就会多一朵属于你的花。',
+      inboxTitle: '花海里的蝴蝶',
+      stageCaption: '点一只蝴蝶，读一封信',
+      emptyTitle: '花海还空着',
+      emptyHint: '把邀请发给朋友，等他们把生日祝福寄回来；导入后，花海里就会多一只蝴蝶。',
       inviteTitlePrefix: '给 @',
       inviteTitleSuffix: ' 的生日页',
       inviteCta: '写一封生日祝福',
-      inviteDesc: '这面花墙还空着。写下一份生日祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给寿星。',
+      inviteDesc: '这片花海还空着。写下一份生日祝福，它会变成一张可以寄出的贺卡——再由你亲手寄给寿星。',
       inviteSubtitle: '写一份生日祝福',
       invitePosterCta: '扫一扫，写一封生日祝福',
-      invitePrivacy: '没有账号，不用下载，也不会把你的信上传到任何服务器。写好后，把生成的贺卡或密文字段发给寿星，才算挂上花墙。',
-      sideNote: '邀请朋友打开链接，写下一封寄给你的生日祝福。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会挂上花墙。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或名字。',
-      hangPhrase: '挂上花墙',
-      hangButton: '挂到花墙',
+      invitePrivacy: '没有账号，不用下载，也不会把你的信上传到任何服务器。写好后，把生成的贺卡或密文字段发给寿星，才算把祝福放飞进花海。',
+      sideNote: '邀请朋友打开链接，写下一封寄给你的生日祝福。朋友写好之后，把贺卡或密文字段发给你；你在这里导入，它就会飞进花海。贺卡图片只显示 To、贴纸和二维码，不显示正文、发信人、时间或名字。',
+      hangPhrase: '放飞进花海',
+      hangButton: '放进花海',
       backupLabel: '备份生日页',
       deleteLabel: '删除生日页',
       promoHeader: '一张只属于你的生日页',
@@ -329,11 +329,11 @@
       cardRecipientFallback: '寿星',
       cardOwnerLine1: '把这张贺卡交给寿星',
       cardOwnerLine2: '寿星在《岁时》上传这张图片，',
-      cardOwnerLine3: '信就会挂上花墙。',
+      cardOwnerLine3: '信就会飞进花海。',
       footerTagline: '本地优先的生日信笺',
       promoTitle: '岁 时',
       promoSubtitle: 'S U I S H I  ·  把生日愿望写成一封信',
-      promoLead: '朋友写下祝福，封进一张贺卡；你把它挂进自己的花墙。',
+      promoLead: '朋友写下祝福，封进一张贺卡；你把它放进自己的花海。',
       promoQrCta: '扫码，写下你的第一岁',
       promoFooter: '所有数据只存在你的浏览器里 · 请先备份你的生日页',
       homeDocTitle: '岁时 · 把生日愿望写成一封信'

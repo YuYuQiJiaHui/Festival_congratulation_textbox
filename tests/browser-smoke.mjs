@@ -678,14 +678,14 @@ async function run() {
     const bdCreate = await bd.page.eval("(() => { const rule = window.ShuxiaThemes.defaultRevealRule('birthday'); const now = Date.now(); const got = new Date(document.querySelector('#create-reveal').value).getTime(); return { hint: (document.querySelector('.create-theme-hint') || {}).innerText || '', immediate: rule.immediate === true, delta: Math.abs(got - now) }; })()");
     if (!bdCreate.immediate || bdCreate.delta > 120000 || bdCreate.hint.indexOf('春日森系') === -1) throw new Error('birthday create state mismatch: ' + JSON.stringify(bdCreate));
     await bd.page.eval(setValueScript('#create-owner', '春寿星'));
-    await bd.page.eval(setValueScript('#create-name', '春日花墙'));
+    await bd.page.eval(setValueScript('#create-name', '春日花海'));
     await bd.page.eval("document.querySelector('#create-form').requestSubmit(); true");
     await bd.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'spring' && document.querySelector('.birthday-spring-stage')", 'birthday spring tree', 20000);
     await bd.page.waitFor("(() => { const imgs = Array.from(document.querySelectorAll('#scene-bg img, .birthday-stage-bg')); return imgs.length >= 2 && imgs.every(i => i.complete && i.naturalWidth > 0); })()", 'birthday spring assets loaded');
     const bdSpringTree = await bd.page.eval("({ heading: document.querySelector('.tree-side h1').innerText, stageBg: (document.querySelector('.birthday-stage-bg') || {}).getAttribute ? document.querySelector('.birthday-stage-bg').getAttribute('src') : '', deco: document.querySelectorAll('.spring-deco').length, trellis: document.querySelectorAll('.spring-trellis').length, title: document.title })");
-    if (bdSpringTree.heading !== '春日花墙' || !/birthday\/spring\/scene-meadow\.svg$/.test(bdSpringTree.stageBg) || bdSpringTree.deco < 10 || bdSpringTree.trellis !== 1 || bdSpringTree.title.indexOf('岁时') === -1) throw new Error('birthday spring tree mismatch: ' + JSON.stringify(bdSpringTree));
+    if (bdSpringTree.heading !== '春日花海' || !/birthday\/spring\/scene-flowersea\.svg$/.test(bdSpringTree.stageBg) || bdSpringTree.deco < 10 || bdSpringTree.trellis !== 0 || bdSpringTree.title.indexOf('岁时') === -1) throw new Error('birthday spring tree mismatch: ' + JSON.stringify(bdSpringTree));
     await bd.page.screenshot('owner-tree-birthday-spring.png');
-    ok('birthday theme spring style: ins-style flower wall, icon/favicon mapping and immediate reveal');
+    ok('birthday theme spring style: blue sky, kites, flower sea and butterflies with icon/favicon mapping and immediate reveal');
 
     await bd.page.navigate(APP_URL);
     await bd.page.waitFor("document.querySelector('.brand') && document.documentElement.getAttribute('data-theme') === 'birthday'", 'birthday home after spring tree');
@@ -697,11 +697,11 @@ async function run() {
     await bd.page.eval("document.querySelector('[data-action=\"open-create\"]').click(); true");
     await bd.page.waitFor("document.querySelector('#create-form')", 'birthday autumn create modal');
     await bd.page.eval(setValueScript('#create-owner', '秋寿星'));
-    await bd.page.eval(setValueScript('#create-name', '秋日长桌'));
+    await bd.page.eval(setValueScript('#create-name', '银杏树下'));
     await bd.page.eval("document.querySelector('#create-form').requestSubmit(); true");
     await bd.page.waitFor("location.hash.indexOf('#/tree/tx_') === 0 && document.documentElement.getAttribute('data-theme') === 'birthday' && document.documentElement.getAttribute('data-style') === 'autumn' && document.querySelector('.birthday-autumn-stage')", 'birthday autumn tree', 20000);
     const bdAutumnTree = await bd.page.eval("({ heading: document.querySelector('.tree-side h1').innerText, stageBg: (document.querySelector('.birthday-stage-bg') || {}).getAttribute ? document.querySelector('.birthday-stage-bg').getAttribute('src') : '', table: document.querySelectorAll('.autumn-table').length, lines: document.querySelectorAll('.autumn-lines').length, items: document.querySelectorAll('.birthday-autumn-stage .birthday-item').length })");
-    if (bdAutumnTree.heading !== '秋日长桌' || !/birthday\/autumn\/scene-hills\.svg$/.test(bdAutumnTree.stageBg) || bdAutumnTree.table !== 1 || bdAutumnTree.lines !== 1 || bdAutumnTree.items < 10) throw new Error('birthday autumn tree mismatch: ' + JSON.stringify(bdAutumnTree));
+    if (bdAutumnTree.heading !== '银杏树下' || !/birthday\/autumn\/scene-ginkgo\.svg$/.test(bdAutumnTree.stageBg) || bdAutumnTree.table !== 0 || bdAutumnTree.lines !== 0 || bdAutumnTree.items < 10) throw new Error('birthday autumn tree mismatch: ' + JSON.stringify(bdAutumnTree));
     await bd.page.screenshot('owner-tree-birthday-autumn.png');
     await bd.page.eval("document.querySelector('[data-action=\"open-share\"]').click(); true");
     await bd.page.waitFor("document.querySelector('#share-url')", 'birthday autumn share modal');
