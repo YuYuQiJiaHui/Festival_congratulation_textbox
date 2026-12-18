@@ -49,6 +49,7 @@
   var pendingImport = null;
   var lastModalFocus = null;
   var activeCardPackId = '';
+  var activeCardEditor = null;
 
   function parseRoute() {
     var raw = String(location.hash || '').replace(/^#\/?/, '');
@@ -927,7 +928,8 @@
   function setupCardEditor(rec, posterKey) {
     var previewEl = document.getElementById('card-preview');
     var layer = document.getElementById('sticker-layer');
-    if (!previewEl || !layer) return;
+    if (!previewEl || !layer) return null;
+    var cardTheme = Themes.get(rec.themeId || Themes.currentId(), rec.styleId || Themes.currentStyleId());
     var card = Art.normalizeCard(rec.card);
     var layout = Art.cardLayout(card);
     var stickers = Art.normalizeStickers(rec.stickers, layout.zone);
@@ -1076,9 +1078,135 @@
       window.addEventListener('pointerup', endDrag);
       window.addEventListener('pointercancel', endDrag);
     }
-    layer.querySelectorAll('.card-node').forEach(function (node) {
-      node.addEventListener('pointerdown', onPointerDown);
-    });
+    function bindLayerNodes() {
+      layer.querySelectorAll('.card-node').forEach(function (node) {
+        node.addEventListener('pointerdown', onPointerDown);
+      });
+    }
+    function refreshStickerButtons() {
+      var chosen = stickers.map(function (s) { return s.id; });
+      document.querySelectorAll('[data-action="toggle-result-sticker"]').forEach(function (btn) {
+        var on = chosen.indexOf(btn.getAttribute('data-sticker')) >= 0;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    function renderLayer() {
+      layer.innerHTML = decorationNodesHtml(decorations, layout) + stickerNodesHtml(stickers, layout);
+      bindLayerNodes();
+    }
+    function bindColorControl() {
+      var colorEl = document.getElementById('card-paper-color');
+      if (!colorEl) return;
+      colorEl.addEventListener('change', async function () {
+        var hex = Art.normalizeHex(colorEl.value);
+        if (!hex) return;
+        card.paper = hex;
+        try {
+          await persist();
+          refreshColorControl();
+          await updateBasePreview();
+          updatePoster();
+        } catch (err) { toast('底色保存失败，请再试一次。', true); }
+      });
+    }
+    function refreshColorControl() {
+      var host = document.getElementById('card-paper-control');
+      if (!host) return;
+      host.innerHTML = cardPaperControlHtml(card, rec.id, cardTheme);
+      bindColorControl();
+    }
+    async function toggleSticker(stickerId) {
+      if (!Art.isSticker(stickerId)) return;
+      var at = stickers.findIndex(function (s) { return s.id === stickerId; });
+      if (at >= 0) {
+        stickers.splice(at, 1);
+      } else {
+        if (stickers.length >= Art.MAX_STICKERS) { toast('最多贴 ' + Art.MAX_STICKERS + ' 张贴纸。', true); return; }
+        stickers = Art.addSticker(stickers, stickerId, layout.zone);
+      }
+      renderLayer();
+      refreshStickerButtons();
+      try {
+        await persist();
+        updatePoster();
+      } catch (err) { toast('贴纸保存失败，请再试一次。', true); }
+    }
+    async function setRatio(ratioId) {
+      if (!Art.getCardRatio(ratioId) || card.ratio === ratioId) return;
+      var oldLayout = layout;
+      var newCard = Art.normalizeCard({ ratio: ratioId, paper: card.paper, decorations: [] });
+      var newLayout = Art.cardLayout(newCard);
+      stickers = Art.remapStickers(stickers, oldLayout.zone, newLayout.zone);
+      decorations = card.decorations.map(function (d) {
+        return Art.remapDecoration(d, oldLayout, newLayout);
+      }).filter(Boolean);
+      card = newCard;
+      card.decorations = decorations;
+      layout = newLayout;
+      previewEl.style.aspectRatio = layout.W + ' / ' + layout.H;
+      document.querySelectorAll('.card-ratio-btn').forEach(function (btn) {
+        var on = btn.getAttribute('data-ratio') === ratioId;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderLayer();
+      try {
+        await persist();
+        await updateBasePreview();
+        updatePoster();
+      } catch (err) { toast('长宽比保存失败，请再试一次。', true); }
+    }
+    async function setPaper(hex) {
+      var normalized = hex ? Art.normalizeHex(hex) : '';
+      if (hex && !normalized) return;
+      card.paper = normalized;
+      try {
+        await persist();
+        refreshColorControl();
+        await updateBasePreview();
+        updatePoster();
+      } catch (err) { toast('底色保存失败，请再试一次。', true); }
+    }
+    function setPack(packId) {
+      var packs = Art.cardAssetPacks();
+      if (!packs.some(function (p) { return p.id === packId; })) return;
+      activeCardPackId = packId;
+      var host = document.getElementById('card-packs');
+      if (host) host.innerHTML = cardAssetPacksHtml(rec.id);
+    }
+    async function addDecoration(pack, assetId) {
+      var before = decorations.length;
+      var next = Art.addDecoration(decorations, pack, assetId, layout);
+      if (next.length === before) {
+        toast(decorations.length >= Art.MAX_DECORATIONS ? '最多放 ' + Art.MAX_DECORATIONS + ' 个自由素材。' : '这个素材暂时放不上去。', true);
+        return;
+      }
+      decorations = next;
+      card.decorations = decorations;
+      renderLayer();
+      try {
+        await persist();
+        updatePoster();
+      } catch (err) { toast('素材保存失败，请再试一次。', true); }
+    }
+    async function removeFromLayer(index, isDeco) {
+      if (isDeco) {
+        if (!(index >= 0 && index < decorations.length)) return;
+        decorations.splice(index, 1);
+        card.decorations = decorations;
+      } else {
+        if (!(index >= 0 && index < stickers.length)) return;
+        stickers.splice(index, 1);
+      }
+      renderLayer();
+      if (!isDeco) refreshStickerButtons();
+      try {
+        await persist();
+        updatePoster();
+        toast(isDeco ? '素材已经取下。' : '贴纸已经撕下。');
+      } catch (err) { toast('移除失败，请再试一次。', true); }
+    }
     layer.addEventListener('click', async function (ev) {
       var removeBtn = ev.target.closest('.sticker-remove, .deco-remove');
       if (!removeBtn) return;
@@ -1087,29 +1215,21 @@
       if (!node) return;
       var isDeco = node.classList.contains('deco-node');
       var index = Number(node.getAttribute(isDeco ? 'data-deco-index' : 'data-sticker-index'));
-      if (isDeco) decorations.splice(index, 1);
-      else stickers.splice(index, 1);
-      try {
-        await persist();
-        updatePoster();
-        toast(isDeco ? '素材已经取下。' : '贴纸已经撕下。');
-        renderRoute();
-      } catch (err) { toast('移除失败，请再试一次。', true); }
+      await removeFromLayer(index, isDeco);
     });
-    var colorEl = document.getElementById('card-paper-color');
-    if (colorEl) {
-      colorEl.addEventListener('change', async function () {
-        var hex = Art.normalizeHex(colorEl.value);
-        if (!hex) return;
-        card.paper = hex;
-        try {
-          await persist();
-          renderRoute();
-        } catch (err) { toast('底色保存失败，请再试一次。', true); }
-      });
-    }
+    bindLayerNodes();
+    bindColorControl();
     updateBasePreview();
     updatePoster();
+    activeCardEditor = {
+      recId: rec.id,
+      toggleSticker: toggleSticker,
+      setRatio: setRatio,
+      setPaper: setPaper,
+      setPack: setPack,
+      addDecoration: addDecoration
+    };
+    return activeCardEditor;
   }
 
   async function routeWrite(seq, draftId) {
@@ -1423,8 +1543,8 @@
             '<p class="privacy-line">贺卡图片里只有「To」、贴纸、素材装饰和二维码，不会显示留言、发信人、时间或' + esc(w.object) + '名；正文只在加密二维码和密文字段里。发错人没关系，对方没有私钥，读不懂。我们无法得知' + esc(w.owner) + '是否收到。</p>' +
             '<fieldset class="card-editor"><legend>贺卡设计 <em>长宽比、底色和自由素材</em></legend>' +
               '<div class="card-editor-row"><span class="field-label">长宽比</span><div class="card-ratio-options">' + cardRatioButtonsHtml(card, rec.id) + '</div></div>' +
-              '<div class="card-editor-row"><span class="field-label">贺卡底色</span>' + cardPaperControlHtml(card, rec.id, theme) + '</div>' +
-              '<div class="card-editor-row"><span class="field-label">素材包</span><div class="card-assets">' + cardAssetPacksHtml(rec.id) + '</div></div>' +
+              '<div class="card-editor-row"><span class="field-label">贺卡底色</span><div id="card-paper-control">' + cardPaperControlHtml(card, rec.id, theme) + '</div></div>' +
+              '<div class="card-editor-row"><span class="field-label">素材包</span><div class="card-assets" id="card-packs">' + cardAssetPacksHtml(rec.id) + '</div></div>' +
               '<p class="hint">点一下素材放到卡片上，再拖动、缩放、旋转；最多 ' + Art.MAX_DECORATIONS + ' 个自由素材。固定贴纸仍归下方管理。</p>' +
             '</fieldset>' +
             '<fieldset class="sticker-picker result-stickers"><legend>固定贴纸 <em>最多 ' + Art.MAX_STICKERS + ' 张 · 点一下贴上，再点撕下；卡片上可拖动、缩放、旋转</em></legend><div class="sticker-options">' + stickerButtonsHtml(rec.stickers || [], rec.id) + '</div></fieldset>' +
@@ -2087,83 +2207,40 @@
         return;
       }
       case 'toggle-result-sticker': {
-        var stickerId = el.getAttribute('data-sticker');
-        if (!Art.isSticker(stickerId)) return;
-        var outboxRecords = await Store.getAllOutbox();
-        var outRec = outboxRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
-        if (!outRec) { toast('找不到这封寄出的信。', true); return; }
-        var outCard = Art.normalizeCard(outRec.card);
-        var outLayout = Art.cardLayout(outCard);
-        var stickerList = Art.normalizeStickers(outRec.stickers, outLayout.zone);
-        var stickerAt = stickerList.findIndex(function (s) { return s.id === stickerId; });
-        if (stickerAt >= 0) {
-          stickerList.splice(stickerAt, 1);
-        } else {
-          if (stickerList.length >= Art.MAX_STICKERS) { toast('最多贴 ' + Art.MAX_STICKERS + ' 张贴纸。', true); return; }
-          stickerList = Art.addSticker(stickerList, stickerId, outLayout.zone);
+        if (!activeCardEditor || activeCardEditor.recId !== el.getAttribute('data-id')) {
+          toast('找不到这封寄出的信。', true);
+          return;
         }
-        outRec.stickers = stickerList;
-        await Store.putOutbox(outRec);
-        renderRoute();
+        await activeCardEditor.toggleSticker(el.getAttribute('data-sticker'));
         return;
       }
       case 'set-card-ratio': {
-        var ratioId = el.getAttribute('data-ratio');
-        if (!Art.getCardRatio(ratioId)) return;
-        var ratioRecords = await Store.getAllOutbox();
-        var ratioRec = ratioRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
-        if (!ratioRec) { toast('找不到这封寄出的信。', true); return; }
-        var ratioCard = Art.normalizeCard(ratioRec.card);
-        if (ratioCard.ratio === ratioId) return;
-        var ratioOldLayout = Art.cardLayout(ratioCard);
-        var ratioNewCard = Art.normalizeCard({ ratio: ratioId, paper: ratioCard.paper, decorations: [] });
-        var ratioNewLayout = Art.cardLayout(ratioNewCard);
-        ratioRec.stickers = Art.remapStickers(ratioRec.stickers, ratioOldLayout.zone, ratioNewLayout.zone);
-        ratioNewCard.decorations = ratioCard.decorations.map(function (d) {
-          return Art.remapDecoration(d, ratioOldLayout, ratioNewLayout);
-        }).filter(Boolean);
-        ratioRec.card = ratioNewCard;
-        await Store.putOutbox(ratioRec);
-        toast('贺卡长宽比已经改好。');
-        renderRoute();
+        if (!activeCardEditor || activeCardEditor.recId !== el.getAttribute('data-id')) {
+          toast('找不到这封寄出的信。', true);
+          return;
+        }
+        await activeCardEditor.setRatio(el.getAttribute('data-ratio'));
         return;
       }
       case 'reset-card-color': {
-        var colorRecords = await Store.getAllOutbox();
-        var colorRec = colorRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
-        if (!colorRec) { toast('找不到这封寄出的信。', true); return; }
-        var colorCard = Art.normalizeCard(colorRec.card);
-        colorCard.paper = '';
-        colorRec.card = colorCard;
-        await Store.putOutbox(colorRec);
-        toast('已经恢复主题底色。');
-        renderRoute();
+        if (!activeCardEditor || activeCardEditor.recId !== el.getAttribute('data-id')) {
+          toast('找不到这封寄出的信。', true);
+          return;
+        }
+        await activeCardEditor.setPaper('');
         return;
       }
       case 'switch-card-pack': {
-        var packId = el.getAttribute('data-pack');
-        var packs = Art.cardAssetPacks();
-        if (packs.some(function (p) { return p.id === packId; })) {
-          activeCardPackId = packId;
-          renderRoute();
-        }
+        if (!activeCardEditor) return;
+        activeCardEditor.setPack(el.getAttribute('data-pack'));
         return;
       }
       case 'add-card-decoration': {
-        var decorationRecords = await Store.getAllOutbox();
-        var decorationRec = decorationRecords.find(function (r) { return r.id === el.getAttribute('data-id'); });
-        if (!decorationRec) { toast('找不到这封寄出的信。', true); return; }
-        var decorationCard = Art.normalizeCard(decorationRec.card);
-        var decorationLayout = Art.cardLayout(decorationCard);
-        var beforeCount = decorationCard.decorations.length;
-        decorationCard.decorations = Art.addDecoration(decorationCard.decorations, el.getAttribute('data-pack'), el.getAttribute('data-asset'), decorationLayout);
-        if (decorationCard.decorations.length === beforeCount) {
-          toast(decorationCard.decorations.length >= Art.MAX_DECORATIONS ? '最多放 ' + Art.MAX_DECORATIONS + ' 个自由素材。' : '这个素材暂时放不上去。', true);
+        if (!activeCardEditor || activeCardEditor.recId !== el.getAttribute('data-id')) {
+          toast('找不到这封寄出的信。', true);
           return;
         }
-        decorationRec.card = decorationCard;
-        await Store.putOutbox(decorationRec);
-        renderRoute();
+        await activeCardEditor.addDecoration(el.getAttribute('data-pack'), el.getAttribute('data-asset'));
         return;
       }
       case 'confirm-yes': {
@@ -2226,6 +2303,7 @@
     closeModal(true);
     posters.clear();
     pendingImport = null;
+    activeCardEditor = null;
     var route;
     try { route = parseRoute(); }
     catch (e) { appEl.innerHTML = errorView('这页打不开', '地址格式不对。'); return; }

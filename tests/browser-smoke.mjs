@@ -291,11 +291,14 @@ async function run() {
     if (overlayCount !== 2) throw new Error('sticker overlay count wrong: ' + overlayCount);
     const basePngPath = path.join(ARTIFACTS, 'letter-card-base.png');
     await writeFile(basePngPath, Buffer.from(firstImg.split(',')[1], 'base64'));
+    await guest.page.eval("window.scrollTo(0, 160); window.__editorSide = document.querySelector('.result-side'); window.__editorScroll = window.scrollY; true");
     await guest.page.eval("document.querySelector('[data-action=\"toggle-result-sticker\"][data-sticker=\"heart\"]').click(); true");
     await guest.page.waitFor("!document.querySelector('[data-action=\"toggle-result-sticker\"][data-sticker=\"heart\"]').classList.contains('is-on') && document.querySelectorAll('.sticker-node').length === 1", 'heart sticker removed');
     await guest.page.eval("document.querySelector('[data-action=\"toggle-result-sticker\"][data-sticker=\"snow\"]').click(); true");
     await guest.page.waitFor("document.querySelector('[data-action=\"toggle-result-sticker\"][data-sticker=\"snow\"]').classList.contains('is-on') && document.querySelectorAll('.sticker-node').length === 2", 'snow sticker added');
-    ok('stickers can be added and removed on the result card');
+    const localEdit = await guest.page.eval("({ sameSide: document.querySelector('.result-side') === window.__editorSide, scrollKept: Math.abs(window.scrollY - window.__editorScroll) <= 2 })");
+    if (!localEdit.sameSide || !localEdit.scrollKept) throw new Error('sticker toggle rerendered the result page: ' + JSON.stringify(localEdit));
+    ok('stickers can be added and removed on the result card without a full rerender');
 
     await guest.page.eval("document.querySelector('#card-preview').scrollIntoView({ block: 'center' }); true");
     await sleep(200);
