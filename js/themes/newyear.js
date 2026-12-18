@@ -16,6 +16,11 @@
     time: { defaultReveal: { month: 1, day: 1, hour: 0, minute: 0 } },
     assetsRoot: 'assets/themes/newyear/',
     icons: { mark: 'lantern', object: 'lantern', favicon: 'assets/themes/newyear/favicon.svg' },
+    audio: {
+      // BGM interface only; not loaded or played yet. enabled means a local track is configured, not autoplay.
+      enabled: false, src: '', type: '', loop: true, volume: 0.35, fadeMs: 600,
+      title: '灯火夜 · 灯河', credit: '', license: ''
+    },
     tokens: {
       '--bg': '#070b14',
       '--bg-2': '#0c1220',

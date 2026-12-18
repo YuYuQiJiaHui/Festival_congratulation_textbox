@@ -60,6 +60,34 @@
       favicon: typeof src.favicon === 'string' && src.favicon ? src.favicon : 'favicon.svg'
     };
   }
+  function isLocalAudioPath(src) {
+    if (!src || src.charAt(0) === '/' || src.indexOf('\\') !== -1 || src.indexOf('//') !== -1) return false;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(src)) return false;
+    if (!/^assets\/[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(src)) return false;
+    return src.split('/').indexOf('..') === -1;
+  }
+  function normalizeAudio(audio) {
+    var src = isObj(audio) ? audio : {};
+    var file = typeof src.src === 'string' ? src.src.trim() : '';
+    if (!isLocalAudioPath(file)) file = '';
+    var volume = Number(src.volume);
+    if (!Number.isFinite(volume)) volume = 0.35;
+    volume = Math.min(1, Math.max(0, volume));
+    var fadeMs = Number(src.fadeMs);
+    if (!Number.isFinite(fadeMs)) fadeMs = 600;
+    fadeMs = Math.min(5000, Math.max(0, Math.round(fadeMs)));
+    return {
+      enabled: src.enabled === true && !!file,
+      src: file,
+      type: typeof src.type === 'string' ? src.type.trim() : '',
+      loop: src.loop !== false,
+      volume: volume,
+      fadeMs: fadeMs,
+      title: typeof src.title === 'string' ? src.title : '',
+      credit: typeof src.credit === 'string' ? src.credit : '',
+      license: typeof src.license === 'string' ? src.license : ''
+    };
+  }
   function normalizeTheme(theme) {
     var t = clone(theme);
     if (!t || typeof t !== 'object') throw new Error('主题包必须是对象。');
@@ -75,6 +103,7 @@
     t.emoji = isObj(t.emoji) ? t.emoji : { review: 'pending', items: [] };
     t.snow = isObj(t.snow) ? t.snow : {};
     t.icons = normalizeIcons(t.icons);
+    t.audio = normalizeAudio(t.audio);
     t.metaColor = typeof t.metaColor === 'string' ? t.metaColor : '#07110c';
     t.assetsRoot = typeof t.assetsRoot === 'string' ? t.assetsRoot : 'assets/themes/' + t.id + '/';
 
@@ -157,6 +186,7 @@
     merged.stage = theme.styles[sid].stage || 'tree';
     merged.copy = isObj(merged.copy) ? merged.copy : {};
     merged.icons = normalizeIcons(merged.icons);
+    merged.audio = normalizeAudio(merged.audio);
     return merged;
   }
   function cssVarName(key) {
@@ -222,15 +252,21 @@
     if (!t) return normalizeRevealRule(null);
     return clone(t.time.defaultReveal);
   }
+  function audio(themeId, styleId) {
+    var theme = resolve(themeId, styleId);
+    return theme ? clone(theme.audio) : null;
+  }
   function has(id) { return !!themeOrDefault(id); }
 
   root.ShuxiaThemes = {
     DEFAULT_ID: DEFAULT_ID,
     normalizeId: normalizeId,
     normalizeStyleId: normalizeStyleId,
+    normalizeAudio: normalizeAudio,
     register: register,
     has: has,
     get: resolve,
+    audio: audio,
     list: list,
     styles: styles,
     defaultRevealRule: defaultRevealRule,

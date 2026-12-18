@@ -11,6 +11,11 @@
     time: { defaultReveal: { month: 12, day: 25, hour: 0, minute: 0 } },
     assetsRoot: 'assets/themes/christmas/',
     icons: { mark: 'tree', object: 'tree', favicon: 'assets/themes/christmas/favicon.svg' },
+    audio: {
+      // BGM interface only; not loaded or played yet. enabled means a local track is configured, not autoplay.
+      enabled: false, src: '', type: '', loop: true, volume: 0.35, fadeMs: 600,
+      title: '圣诞夜 · 树下', credit: '', license: ''
+    },
     tokens: {
       '--bg': '#07110c',
       '--bg-2': '#0a1711',

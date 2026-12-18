@@ -2,6 +2,11 @@
 'use strict';
 const assert = require('assert');
 const core = require('../js/core.js');
+global.window = global;
+require('../js/themes.js');
+require('../js/themes/christmas.js');
+require('../js/themes/newyear.js');
+const themes = globalThis.ShuxiaThemes;
 
 (async () => {
   const keys = await core.generateTreeKeys();
@@ -63,5 +68,27 @@ const core = require('../js/core.js');
   await assert.rejects(() => core.decryptBackup(backup, 'wrong password'), /口令不对/);
 
   assert.throws(() => core.buildInviteToken && core.normalizeTreeName('x'.repeat(25)), /最多 24/);
+
+  // BGM interface: declared in themes, normalized, and not connected yet.
+  const christmasAudio = themes.audio('christmas', 'tree');
+  assert.strictEqual(christmasAudio.enabled, false);
+  assert.strictEqual(christmasAudio.src, '');
+  assert.strictEqual(christmasAudio.loop, true);
+  assert.strictEqual(christmasAudio.volume, 0.35);
+  assert.strictEqual(christmasAudio.fadeMs, 600);
+  assert.strictEqual(christmasAudio.title, '圣诞夜 · 树下');
+  assert.strictEqual(themes.audio('newyear', 'lantern').enabled, false);
+  const safeAudio = themes.normalizeAudio({ enabled: true, src: 'assets/themes/christmas/audio/bgm.mp3', volume: 1.7, fadeMs: -10, loop: false, type: 'audio/mpeg', title: 't', credit: 'c', license: 'L' });
+  assert.strictEqual(safeAudio.enabled, true);
+  assert.strictEqual(safeAudio.src, 'assets/themes/christmas/audio/bgm.mp3');
+  assert.strictEqual(safeAudio.volume, 1);
+  assert.strictEqual(safeAudio.fadeMs, 0);
+  assert.strictEqual(safeAudio.loop, false);
+  assert.strictEqual(safeAudio.type, 'audio/mpeg');
+  ['https://example.com/bgm.mp3', '//cdn.example.com/a.mp3', '/assets/audio.mp3', 'assets/../secret.mp3', 'javascript:alert(1)', ''].forEach(function (bad) {
+    const normalized = themes.normalizeAudio({ enabled: true, src: bad });
+    assert.strictEqual(normalized.enabled, false);
+    assert.strictEqual(normalized.src, '');
+  });
   console.log('core tests OK; max field length =', maxMsg.field.length, '; sourceCode =', sourceCode);
 })().catch((err) => { console.error(err); process.exit(1); });
