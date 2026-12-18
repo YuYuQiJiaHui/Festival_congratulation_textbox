@@ -187,7 +187,6 @@
       cardOwnerLine1: '把这张贺卡发给树主',
       cardOwnerLine2: '树主在《树下》上传这张图片，',
       cardOwnerLine3: '信就会飞到树上。',
-      cardCaption: '把这张贺卡发给树主 · 树主在《树下》里上传图片就能拆开',
       footerTagline: '本地优先的冬日信笺',
       promoTitle: '树 下',
       promoSubtitle: 'S H U X I A  ·  把祝福挂上树',

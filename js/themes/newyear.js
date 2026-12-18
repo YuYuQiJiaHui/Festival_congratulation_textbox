@@ -178,7 +178,6 @@
       cardOwnerLine1: '把这张贺卡交给灯主',
       cardOwnerLine2: '灯主在《灯河》上传这张图片，',
       cardOwnerLine3: '信就会亮起在灯阵里。',
-      cardCaption: '把这张贺卡交给灯主 · 灯主在《灯河》里上传图片就能拆开',
       footerTagline: '本地优先的灯火信笺',
       promoTitle: '灯 河',
       promoSubtitle: 'D E N G H E  ·  把愿望挂进灯里',

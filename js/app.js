@@ -861,11 +861,18 @@
     var inputs = form.querySelectorAll('input[name="sticker"]:checked');
     return Array.prototype.slice.call(inputs).map(function (el) { return el.value; });
   }
+  function layerKeyFor(kind, item) {
+    return kind === 'deco' ? ('d:' + (item && item.uid || '')) : ('s:' + (item && item.id || ''));
+  }
+  function layerZFor(kind, item, index) {
+    if (item && typeof item.z === 'number' && isFinite(item.z)) return item.z;
+    return kind === 'deco' ? index : 1000 + index;
+  }
   function stickerNodesHtml(stickers, layout) {
     var L = layout || Art.cardLayout(null);
     return Art.normalizeStickers(stickers, L.zone).map(function (s, index) {
-      return '<div class="sticker-node card-node" data-sticker-index="' + index + '" data-sticker-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="贴纸装饰，拖动调整位置" ' +
-        'style="left:' + (s.x / L.W * 100).toFixed(4) + '%;top:' + (s.y / L.H * 100).toFixed(4) + '%;width:' + (s.s * 1.06 / L.W * 100).toFixed(4) + '%;transform:translate(-50%,-50%) rotate(' + s.r + 'deg)">' +
+      return '<div class="sticker-node card-node" data-layer-key="' + esc(layerKeyFor('sticker', s)) + '" data-sticker-index="' + index + '" data-sticker-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="贴纸装饰，拖动调整位置" ' +
+        'style="z-index:' + layerZFor('sticker', s, index) + ';left:' + (s.x / L.W * 100).toFixed(4) + '%;top:' + (s.y / L.H * 100).toFixed(4) + '%;width:' + (s.s * 1.06 / L.W * 100).toFixed(4) + '%;transform:translate(-50%,-50%) rotate(' + s.r + 'deg)">' +
         '<img src="' + esc(Art.stickerThumbUrl(s.id, 160)) + '" alt="" draggable="false">' +
         '<span class="sticker-resize" aria-hidden="true" title="拖动缩放"></span>' +
         '<span class="sticker-rotate" aria-hidden="true" title="拖动旋转"></span>' +
@@ -878,14 +885,25 @@
     return (decorations || []).map(function (d, index) {
       var asset = Art.findAsset(d.pack, d.asset);
       if (!asset) return '';
-      return '<div class="deco-node card-node" data-deco-index="' + index + '" data-pack="' + esc(d.pack) + '" data-asset="' + esc(d.asset) + '" tabindex="0" role="button" aria-label="素材装饰：' + esc(asset.label) + '，拖动调整位置" ' +
-        'style="left:' + (d.x / L.W * 100).toFixed(4) + '%;top:' + (d.y / L.H * 100).toFixed(4) + '%;width:' + (d.w / L.W * 100).toFixed(4) + '%;aspect-ratio:' + asset.w + ' / ' + asset.h + ';transform:translate(-50%,-50%) rotate(' + d.r + 'deg)">' +
+      return '<div class="deco-node card-node" data-layer-key="' + esc(layerKeyFor('deco', d)) + '" data-deco-index="' + index + '" data-pack="' + esc(d.pack) + '" data-asset="' + esc(d.asset) + '" tabindex="0" role="button" aria-label="素材装饰：' + esc(asset.label) + '，拖动调整位置" ' +
+        'style="z-index:' + layerZFor('deco', d, index) + ';left:' + (d.x / L.W * 100).toFixed(4) + '%;top:' + (d.y / L.H * 100).toFixed(4) + '%;width:' + (d.w / L.W * 100).toFixed(4) + '%;aspect-ratio:' + asset.w + ' / ' + asset.h + ';transform:translate(-50%,-50%) rotate(' + d.r + 'deg)">' +
         '<img src="' + esc(asset.src) + '" alt="" draggable="false">' +
         '<span class="deco-resize" aria-hidden="true" title="拖动缩放"></span>' +
         '<span class="deco-rotate" aria-hidden="true" title="拖动旋转"></span>' +
         '<button class="deco-remove" type="button" aria-label="移除素材" title="移除">×</button>' +
       '</div>';
     }).join('');
+  }
+  function layerControlsHtml() {
+    return '<div class="layer-controls" id="layer-controls" role="group" aria-label="调整图层顺序">' +
+      '<span class="layer-controls-label" id="layer-selection">图层：点选卡片上的元素</span>' +
+      '<div class="layer-buttons">' +
+        '<button class="btn btn-ghost btn-small" type="button" data-action="move-layer" data-order="back" disabled>置底</button>' +
+        '<button class="btn btn-ghost btn-small" type="button" data-action="move-layer" data-order="down" disabled>下移</button>' +
+        '<button class="btn btn-ghost btn-small" type="button" data-action="move-layer" data-order="up" disabled>上移</button>' +
+        '<button class="btn btn-ghost btn-small" type="button" data-action="move-layer" data-order="front" disabled>置顶</button>' +
+      '</div>' +
+      '</div>';
   }
   function cardRatioButtonsHtml(card, recordId) {
     return Art.CARD_RATIOS.map(function (ratio) {
@@ -936,6 +954,49 @@
     var decorations = card.decorations.slice();
     var drag = null;
     var previewSeq = 0, posterSeq = 0;
+    var selectedKey = '';
+    function layerEntries() {
+      return Art.layerEntries(decorations, stickers);
+    }
+    function entryKey(entry) {
+      return layerKeyFor(entry.kind, entry.item);
+    }
+    function entryLabel(entry) {
+      if (entry.kind === 'deco') {
+        var asset = Art.findAsset(entry.item.pack, entry.item.asset);
+        return asset ? asset.label : '自由素材';
+      }
+      for (var i = 0; i < Art.STICKERS.length; i++) {
+        if (Art.STICKERS[i].id === entry.item.id) return '贴纸 · ' + Art.STICKERS[i].label;
+      }
+      return '贴纸';
+    }
+    function selectedPosition(entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entryKey(entries[i]) === selectedKey) return i;
+      }
+      return -1;
+    }
+    function updateLayerControls() {
+      var host = document.getElementById('layer-controls');
+      var label = document.getElementById('layer-selection');
+      if (!host || !label) return;
+      var entries = layerEntries();
+      var pos = selectedPosition(entries);
+      if (pos < 0) label.textContent = '图层：点选卡片上的元素';
+      else label.textContent = '图层：' + entryLabel(entries[pos]) + '（第 ' + (pos + 1) + ' / ' + entries.length + ' 层）';
+      host.querySelectorAll('[data-action="move-layer"]').forEach(function (btn) {
+        var order = btn.getAttribute('data-order');
+        btn.disabled = pos < 0 || ((order === 'back' || order === 'down') && pos === 0) ||
+          ((order === 'up' || order === 'front') && pos === entries.length - 1);
+      });
+    }
+    function syncLayerSelection() {
+      layer.querySelectorAll('.card-node').forEach(function (node) {
+        node.classList.toggle('is-selected', !!selectedKey && node.getAttribute('data-layer-key') === selectedKey);
+      });
+      updateLayerControls();
+    }
     async function updateBasePreview() {
       var mySeq = ++previewSeq;
       var canvas = await Art.makeMessageCard({
@@ -1035,6 +1096,7 @@
         }
       }
       if (!item) return;
+      if (typeof drag.startItem.z === 'number' && isFinite(drag.startItem.z)) item.z = drag.startItem.z;
       if (drag.kind === 'deco') decorations[drag.index] = item;
       else stickers[drag.index] = item;
       applyNode(drag.node, drag.kind, item);
@@ -1061,6 +1123,8 @@
       var index = Number(node.getAttribute(kind === 'deco' ? 'data-deco-index' : 'data-sticker-index'));
       var item = kind === 'deco' ? decorations[index] : stickers[index];
       if (!item) return;
+      selectedKey = layerKeyFor(kind, item);
+      updateLayerControls();
       var pt = pointFromEvent(ev);
       var mode = ev.target.closest('.deco-resize, .sticker-resize') ? 'scale'
         : (ev.target.closest('.deco-rotate, .sticker-rotate') ? 'rotate' : 'drag');
@@ -1094,6 +1158,7 @@
     function renderLayer() {
       layer.innerHTML = decorationNodesHtml(decorations, layout) + stickerNodesHtml(stickers, layout);
       bindLayerNodes();
+      syncLayerSelection();
     }
     function bindColorControl() {
       var colorEl = document.getElementById('card-paper-color');
@@ -1120,10 +1185,18 @@
       if (!Art.isSticker(stickerId)) return;
       var at = stickers.findIndex(function (s) { return s.id === stickerId; });
       if (at >= 0) {
+        var removedKey = layerKeyFor('sticker', stickers[at]);
         stickers.splice(at, 1);
+        if (selectedKey === removedKey) selectedKey = '';
       } else {
         if (stickers.length >= Art.MAX_STICKERS) { toast('最多贴 ' + Art.MAX_STICKERS + ' 张贴纸。', true); return; }
+        var nextStickerZ = Art.nextLayerZ(decorations, stickers);
+        var beforeStickerLen = stickers.length;
         stickers = Art.addSticker(stickers, stickerId, layout.zone);
+        if (stickers.length > beforeStickerLen) {
+          stickers[stickers.length - 1].z = nextStickerZ;
+          selectedKey = layerKeyFor('sticker', stickers[stickers.length - 1]);
+        }
       }
       renderLayer();
       refreshStickerButtons();
@@ -1177,12 +1250,15 @@
     }
     async function addDecoration(pack, assetId) {
       var before = decorations.length;
+      var nextZ = Art.nextLayerZ(decorations, stickers);
       var next = Art.addDecoration(decorations, pack, assetId, layout);
       if (next.length === before) {
         toast(decorations.length >= Art.MAX_DECORATIONS ? '最多放 ' + Art.MAX_DECORATIONS + ' 个自由素材。' : '这个素材暂时放不上去。', true);
         return;
       }
       decorations = next;
+      decorations[decorations.length - 1].z = nextZ;
+      selectedKey = layerKeyFor('deco', decorations[decorations.length - 1]);
       card.decorations = decorations;
       renderLayer();
       try {
@@ -1190,13 +1266,36 @@
         updatePoster();
       } catch (err) { toast('素材保存失败，请再试一次。', true); }
     }
+    async function moveLayer(order) {
+      var entries = layerEntries();
+      var pos = selectedPosition(entries);
+      if (pos < 0) return;
+      var target = order === 'back' ? 0
+        : (order === 'down' ? pos - 1
+          : (order === 'up' ? pos + 1 : entries.length - 1));
+      if (target < 0 || target >= entries.length || target === pos) return;
+      var moved = entries.splice(pos, 1)[0];
+      entries.splice(target, 0, moved);
+      entries.forEach(function (entry, index) {
+        if (entry.kind === 'deco') decorations[entry.index].z = index;
+        else stickers[entry.index].z = index;
+      });
+      renderLayer();
+      try {
+        await persist();
+        updatePoster();
+        toast('图层顺序已调整。');
+      } catch (err) { toast('图层保存失败，请再试一次。', true); }
+    }
     async function removeFromLayer(index, isDeco) {
       if (isDeco) {
         if (!(index >= 0 && index < decorations.length)) return;
+        if (selectedKey === layerKeyFor('deco', decorations[index])) selectedKey = '';
         decorations.splice(index, 1);
         card.decorations = decorations;
       } else {
         if (!(index >= 0 && index < stickers.length)) return;
+        if (selectedKey === layerKeyFor('sticker', stickers[index])) selectedKey = '';
         stickers.splice(index, 1);
       }
       renderLayer();
@@ -1219,6 +1318,7 @@
     });
     bindLayerNodes();
     bindColorControl();
+    updateLayerControls();
     updateBasePreview();
     updatePoster();
     activeCardEditor = {
@@ -1227,7 +1327,8 @@
       setRatio: setRatio,
       setPaper: setPaper,
       setPack: setPack,
-      addDecoration: addDecoration
+      addDecoration: addDecoration,
+      moveLayer: moveLayer
     };
     return activeCardEditor;
   }
@@ -1527,7 +1628,8 @@
               '<img src="' + imgUrl + '" alt="写给 @' + esc(rec.targetOwner) + ' 的' + esc(w.object) + '的贺卡" draggable="false">' +
               '<div class="sticker-layer" id="sticker-layer">' + decorationNodesHtml(card.decorations, layout) + stickerNodesHtml(rec.stickers, layout) + '</div>' +
             '</div>' +
-            '<p class="sticker-hint">拖动贴纸或素材调整位置；点一下选中，再拖右下角缩放、拖顶部圆点旋转；× 移除。</p>' +
+            '<p class="sticker-hint">拖动贴纸或素材调整位置；点一下选中，再拖右下角缩放、拖顶部圆点旋转；× 移除。选中后用下方按钮调整图层前后。</p>' +
+            layerControlsHtml() +
           '</div>' +
           '<section class="result-side glass">' +
             '<p class="eyebrow">信已经封好</p>' +
@@ -1545,7 +1647,7 @@
               '<div class="card-editor-row"><span class="field-label">长宽比</span><div class="card-ratio-options">' + cardRatioButtonsHtml(card, rec.id) + '</div></div>' +
               '<div class="card-editor-row"><span class="field-label">贺卡底色</span><div id="card-paper-control">' + cardPaperControlHtml(card, rec.id, theme) + '</div></div>' +
               '<div class="card-editor-row"><span class="field-label">素材包</span><div class="card-assets" id="card-packs">' + cardAssetPacksHtml(rec.id) + '</div></div>' +
-              '<p class="hint">点一下素材放到卡片上，再拖动、缩放、旋转；最多 ' + Art.MAX_DECORATIONS + ' 个自由素材。固定贴纸仍归下方管理。</p>' +
+              '<p class="hint">点一下素材放到卡片上，再拖动、缩放、旋转；最多 ' + Art.MAX_DECORATIONS + ' 个自由素材。选中后用卡片下方按钮调整图层前后；固定贴纸仍归下方管理。</p>' +
             '</fieldset>' +
             '<fieldset class="sticker-picker result-stickers"><legend>固定贴纸 <em>最多 ' + Art.MAX_STICKERS + ' 张 · 点一下贴上，再点撕下；卡片上可拖动、缩放、旋转</em></legend><div class="sticker-options">' + stickerButtonsHtml(rec.stickers || [], rec.id) + '</div></fieldset>' +
             '<div class="button-row">' +
@@ -2241,6 +2343,11 @@
           return;
         }
         await activeCardEditor.addDecoration(el.getAttribute('data-pack'), el.getAttribute('data-asset'));
+        return;
+      }
+      case 'move-layer': {
+        if (!activeCardEditor) return;
+        await activeCardEditor.moveLayer(el.getAttribute('data-order'));
         return;
       }
       case 'confirm-yes': {

@@ -415,6 +415,13 @@
   function numOr(value, fallback) {
     return typeof value === 'number' && isFinite(value) ? value : fallback;
   }
+  function layerNumber(value, fallback) {
+    return typeof value === 'number' && isFinite(value) ? value : fallback;
+  }
+  function copyLayerZ(target, source) {
+    if (target && source && typeof source.z === 'number' && isFinite(source.z)) target.z = source.z;
+    return target;
+  }
   function clampSticker(sticker, zone) {
     if (!sticker || !isSticker(sticker.id)) return null;
     var z = zone || STICKER_ZONE;
@@ -428,13 +435,13 @@
     var y = numOr(sticker.y, (z.yMin + z.yMax) / 2);
     x = minX > maxX ? (z.xMin + z.xMax) / 2 : Math.min(maxX, Math.max(minX, x));
     y = minY > maxY ? (z.yMin + z.yMax) / 2 : Math.min(maxY, Math.max(minY, y));
-    return {
+    return copyLayerZ({
       id: sticker.id,
       x: Math.round(x * 100) / 100,
       y: Math.round(y * 100) / 100,
       s: Math.round(size * 100) / 100,
       r: Math.round(numOr(sticker.r, 0) * 10) / 10
-    };
+    }, sticker);
   }
   function normalizeStickers(list, zone) {
     var z = zone || STICKER_ZONE;
@@ -447,7 +454,7 @@
       if (!isSticker(id) || seen[id]) continue;
       seen[id] = true;
       if (raw && typeof raw === 'object' && typeof raw.x === 'number' && typeof raw.y === 'number' && typeof raw.s === 'number') {
-        out.push({ id: id, x: raw.x, y: raw.y, s: raw.s, r: raw.r, _fixed: true });
+        out.push(copyLayerZ({ id: id, x: raw.x, y: raw.y, s: raw.s, r: raw.r, _fixed: true }, raw));
       } else {
         out.push({ id: id, _legacy: true });
       }
@@ -506,7 +513,7 @@
     return list.map(function (s) {
       var nx = (s.x - fz.xMin) / (fz.xMax - fz.xMin);
       var ny = (s.y - fz.yMin) / (fz.yMax - fz.yMin);
-      return clampSticker({ id: s.id, x: tz.xMin + nx * (tz.xMax - tz.xMin), y: tz.yMin + ny * (tz.yMax - tz.yMin), s: s.s, r: s.r }, tz);
+      return clampSticker({ id: s.id, x: tz.xMin + nx * (tz.xMax - tz.xMin), y: tz.yMin + ny * (tz.yMax - tz.yMin), s: s.s, r: s.r, z: s.z }, tz);
     });
   }
 
@@ -631,12 +638,12 @@
     var y = numOr(item.y, (z.yMin + z.yMax) / 2);
     x = minX > maxX ? (z.xMin + z.xMax) / 2 : Math.min(maxX, Math.max(minX, x));
     y = minY > maxY ? (z.yMin + z.yMax) / 2 : Math.min(maxY, Math.max(minY, y));
-    return {
+    return copyLayerZ({
       uid: typeof item.uid === 'string' && item.uid ? item.uid : 'deco',
       pack: item.pack, asset: item.asset,
       x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100,
       w: Math.round(w * 100) / 100, r: Math.round(numOr(item.r, 0) * 10) / 10
-    };
+    }, item);
   }
   function normalizeDecorations(list, layout) {
     var out = [];
@@ -652,7 +659,7 @@
       var uid = typeof raw.uid === 'string' && raw.uid ? raw.uid : ('deco-' + i);
       if (seen[uid]) uid = uid + '-' + i;
       seen[uid] = true;
-      var item = clampDecoration({ uid: uid, pack: pack, asset: asset, x: raw.x, y: raw.y, w: raw.w, r: raw.r }, layout, a);
+      var item = clampDecoration({ uid: uid, pack: pack, asset: asset, x: raw.x, y: raw.y, w: raw.w, r: raw.r, z: raw.z }, layout, a);
       if (item) out.push(item);
     }
     return out;
@@ -676,6 +683,30 @@
     if (added) out.push(added);
     return out;
   }
+  function layerEntries(decorations, stickers) {
+    var entries = [];
+    (decorations || []).forEach(function (d, index) {
+      if (!d) return;
+      entries.push({ kind: 'deco', index: index, item: d, z: layerNumber(d.z, index) });
+    });
+    (stickers || []).forEach(function (s, index) {
+      if (!s) return;
+      entries.push({ kind: 'sticker', index: index, item: s, z: layerNumber(s.z, 1000 + index) });
+    });
+    entries.sort(function (a, b) {
+      if (a.z !== b.z) return a.z - b.z;
+      if (a.kind !== b.kind) return a.kind === 'deco' ? -1 : 1;
+      return a.index - b.index;
+    });
+    return entries;
+  }
+  function nextLayerZ(decorations, stickers) {
+    var max = -1;
+    layerEntries(decorations, stickers).forEach(function (entry) {
+      if (entry.z > max) max = entry.z;
+    });
+    return max + 1;
+  }
   function remapDecoration(dec, fromLayout, toLayout) {
     var fz = (fromLayout || cardLayout(null)).zone, tz = (toLayout || cardLayout(null)).zone;
     var nx = (dec.x - fz.xMin) / (fz.xMax - fz.xMin);
@@ -683,7 +714,7 @@
     return clampDecoration({
       uid: dec.uid, pack: dec.pack, asset: dec.asset,
       x: tz.xMin + nx * (tz.xMax - tz.xMin), y: tz.yMin + ny * (tz.yMax - tz.yMin),
-      w: dec.w, r: dec.r
+      w: dec.w, r: dec.r, z: dec.z
     }, toLayout, findAsset(dec.pack, dec.asset));
   }
   function loadAssetImage(asset) {
@@ -1010,15 +1041,19 @@
       ctx.restore();
     }
     rule(cy + 152);
-    // --- free decorations from local asset packs ---
+    // --- free decorations and fixed stickers share one layer order ---
     var decorations = card.decorations;
     var loadedDecorations = await loadDecorationImages(decorations);
-    for (var d = 0; d < decorations.length; d++) drawCardDecoration(ctx, decorations[d], loadedDecorations[d]);
-    // --- fixed stickers (optional; positions and sizes are stored in card coordinates) ---
     var stickers = normalizeStickers(data.stickers, layout.zone);
-    for (var st = 0; st < stickers.length; st++) {
-      var sticker = stickers[st];
-      drawSticker(ctx, sticker.id, sticker.x, sticker.y, sticker.s, sticker.r);
+    var layers = layerEntries(decorations, stickers);
+    for (var li = 0; li < layers.length; li++) {
+      var layerEntry = layers[li];
+      if (layerEntry.kind === 'deco') {
+        drawCardDecoration(ctx, layerEntry.item, loadedDecorations[layerEntry.index]);
+      } else {
+        var sticker = layerEntry.item;
+        drawSticker(ctx, sticker.id, sticker.x, sticker.y, sticker.s, sticker.r);
+      }
     }
     rule(layout.qrY - 24);
     // --- QR seal / footer ---
@@ -1043,14 +1078,6 @@
     ctx.font = '400 17px ' + SANS;
     ctx.fillText('扫不了图？让发信人复制', fx, qy + 262);
     ctx.fillText('「密文字段」发给你。', fx, qy + 290);
-    ctx.restore();
-    // --- caption outside the card ---
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = pal.caption;
-    ctx.font = '400 24px ' + SANS;
-    ctx.fillText(copy.cardCaption || '把这张贺卡发给树主 · 树主在《树下》里上传图片就能拆开', layout.W / 2, layout.H - 72);
     ctx.restore();
     return c;
   }
@@ -1234,6 +1261,8 @@
     cardAssetPacks: cardAssetPacks,
     findAsset: findAsset,
     normalizeDecorations: normalizeDecorations,
+    layerEntries: layerEntries,
+    nextLayerZ: nextLayerZ,
     clampDecoration: clampDecoration,
     addDecoration: addDecoration,
     remapDecoration: remapDecoration,

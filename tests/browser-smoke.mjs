@@ -203,7 +203,7 @@ async function run() {
     if (writerStickerCount !== 6) throw new Error('sticker max not enforced: ' + writerStickerCount);
     if (await writer.page.eval("!!document.querySelector('#write-show-message')")) throw new Error('plaintext checkbox should be gone');
     await writer.page.eval("document.querySelector('#write-form').requestSubmit(); true");
-    await writer.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form')", 'draft saved');
+    await writer.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form .form-actions [data-action=open-seal-draft]')", 'draft saved');
     await writer.page.cdp.send('Page.reload');
     await writer.page.waitFor("document.querySelector('#write-form') && document.querySelector('#write-text').value === '写下的字先留在本机。'", 'draft persisted', 15000);
     const writerStickerPersisted = await writer.page.eval("document.querySelectorAll('input[name=\"sticker\"]:checked').length");
@@ -275,7 +275,7 @@ async function run() {
     if (!counts.includes('16 / 300') || !counts.includes('48 / 1200')) throw new Error('counter wrong: ' + counts);
     await guest.page.screenshot('guest-compose-mobile.png');
     await guest.page.eval("document.querySelector('#write-form').requestSubmit(); true");
-    await guest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form')", 'first draft saved');
+    await guest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form .form-actions [data-action=open-seal-draft]')", 'first draft saved');
     await guest.page.eval("document.querySelector('.form-actions [data-action=\"open-seal-draft\"]').click(); true");
     await guest.page.waitFor("document.querySelector('#seal-draft-form')", 'seal modal');
     const prefilled = await guest.page.eval("document.querySelector('#seal-draft-invite').value");
@@ -326,6 +326,15 @@ async function run() {
     await guest.page.waitFor("document.querySelector('.asset-pack-tab.is-on')?.getAttribute('data-pack') === 'newyear'", 'asset pack switched');
     await guest.page.eval("document.querySelector('.asset-choice[data-asset=\"scene-fireworks\"]').click(); true");
     await guest.page.waitFor("document.querySelectorAll('.deco-node').length === 1", 'free decoration added');
+    const initialLayer = await guest.page.eval("(() => { const d = document.querySelector('.deco-node'); const stickers = Array.from(document.querySelectorAll('.sticker-node')).map(n => Number(n.style.zIndex)); window.__layerScroll = window.scrollY; window.__layerSide = document.querySelector('.result-side'); return { selected: d.classList.contains('is-selected'), label: document.querySelector('#layer-selection')?.textContent || '', decoZ: Number(d.style.zIndex), stickerZ: Math.max(...stickers), sameSide: document.querySelector('.result-side') === window.__editorSide }; })()");
+    if (!initialLayer.selected || !initialLayer.label.includes('烟花') || !(initialLayer.decoZ > initialLayer.stickerZ)) throw new Error('new decoration layer state wrong: ' + JSON.stringify(initialLayer));
+    await guest.page.eval("document.querySelector('[data-action=\"move-layer\"][data-order=\"back\"]').click(); true");
+    await guest.page.waitFor("(() => { const d = Number(document.querySelector('.deco-node').style.zIndex); const zs = Array.from(document.querySelectorAll('.sticker-node')).map(n => Number(n.style.zIndex)); return d < Math.min(...zs); })()", 'decoration moved to back');
+    await guest.page.eval("document.querySelector('[data-action=\"move-layer\"][data-order=\"front\"]').click(); true");
+    await guest.page.waitFor("(() => { const d = Number(document.querySelector('.deco-node').style.zIndex); const zs = Array.from(document.querySelectorAll('.sticker-node')).map(n => Number(n.style.zIndex)); return d > Math.max(...zs); })()", 'decoration moved to front');
+    const layerResult = await guest.page.eval("({ label: document.querySelector('#layer-selection')?.textContent || '', sameSide: document.querySelector('.result-side') === window.__layerSide, scrollKept: Math.abs(window.scrollY - window.__layerScroll) <= 2 })");
+    if (!layerResult.sameSide || !layerResult.scrollKept || !layerResult.label.includes('第 3 / 3 层')) throw new Error('layer change rerendered page or lost selection: ' + JSON.stringify(layerResult));
+    ok('layer order can be moved to back/front locally, without rerendering');
     await guest.page.eval("document.querySelector('#card-preview').scrollIntoView({ block: 'center' }); true");
     await sleep(250);
     const decoBefore = await guest.page.eval("(() => { const n = document.querySelector('.deco-node'); const r = n.getBoundingClientRect(); const pts = [[0.5, 0.5], [0.2, 0.5], [0.8, 0.5], [0.5, 0.15], [0.5, 0.85], [0.1, 0.5], [0.9, 0.5]]; let pt = null; for (const p of pts) { const x = r.x + r.width * p[0], y = r.y + r.height * p[1]; const el = document.elementFromPoint(x, y); if (el === n || n.contains(el)) { pt = { x, y }; break; } } if (!pt) throw new Error('decoration is fully covered by stickers'); return { cx: pt.x, cy: pt.y, left: n.style.left, top: n.style.top }; })()");
@@ -383,7 +392,7 @@ async function run() {
     await guest.page.eval("document.querySelector('input[name=\"ornament\"][value=\"envelope\"]').click(); true");
     await guest.page.eval("document.querySelector('input[name=\"sticker\"][value=\"moon\"]').click(); true");
     await guest.page.eval("document.querySelector('#write-form').requestSubmit(); true");
-    await guest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form')", 'second draft saved');
+    await guest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form .form-actions [data-action=open-seal-draft]')", 'second draft saved');
     await guest.page.eval("document.querySelector('.form-actions [data-action=\"open-seal-draft\"]').click(); true");
     await guest.page.waitFor("document.querySelector('#seal-draft-form')", 'second seal modal');
     await guest.page.eval(setValueScript('#seal-draft-invite', inviteUrl));
@@ -410,7 +419,7 @@ async function run() {
     const longCounts = await guest.page.eval("document.querySelector('#write-count-text').textContent + ' | ' + document.querySelector('#write-count-bytes').textContent");
     if (!longCounts.includes('300 / 300') || !longCounts.includes('1200 / 1200')) throw new Error('long counter wrong: ' + longCounts);
     await guest.page.eval("document.querySelector('#write-form').requestSubmit(); true");
-    await guest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form')", 'third draft saved');
+    await guest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form .form-actions [data-action=open-seal-draft]')", 'third draft saved');
     await guest.page.eval("document.querySelector('.form-actions [data-action=\"open-seal-draft\"]').click(); true");
     await guest.page.waitFor("document.querySelector('#seal-draft-form')", 'third seal modal');
     await guest.page.eval(setValueScript('#seal-draft-invite', inviteUrl));
@@ -506,7 +515,7 @@ async function run() {
     await owner.page.eval(setValueScript('#write-name', '树主草稿'));
     await owner.page.eval(setValueScript('#write-text', '备份里的存稿。'));
     await owner.page.eval("document.querySelector('#write-form').requestSubmit(); true");
-    await owner.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form')", 'owner draft saved');
+    await owner.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form .form-actions [data-action=open-seal-draft]')", 'owner draft saved');
     ok('owner local draft saved');
 
     // Backup export via UI
@@ -603,7 +612,7 @@ async function run() {
     await nyGuest.page.eval(setValueScript('#write-name', '灯客'));
     await nyGuest.page.eval(setValueScript('#write-text', '愿新年的灯一直亮着。'));
     await nyGuest.page.eval("document.querySelector('#write-form').requestSubmit(); true");
-    await nyGuest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form')", 'newyear draft saved');
+    await nyGuest.page.waitFor("location.hash.startsWith('#/write/dr_') && document.querySelector('#write-form .form-actions [data-action=open-seal-draft]')", 'newyear draft saved');
     await nyGuest.page.eval("document.querySelector('.form-actions [data-action=\"open-seal-draft\"]').click(); true");
     await nyGuest.page.waitFor("document.querySelector('#seal-draft-form')", 'newyear seal modal');
     const nyPrefilled = await nyGuest.page.eval("document.querySelector('#seal-draft-invite').value");
