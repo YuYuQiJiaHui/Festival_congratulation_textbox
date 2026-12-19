@@ -306,6 +306,7 @@
     qr.addData(String(text), 'Byte');
     qr.make();
     var count = qr.getModuleCount();
+    var qrInk = (pal && pal.qrInk) || '#111111';
     var margin = 4;
     var total = count + margin * 2;
     var inner = size - 44;
@@ -319,7 +320,7 @@
       var qctx = qrCanvas.getContext('2d');
       qctx.fillStyle = pal.qrInner;
       qctx.fillRect(0, 0, qrCanvas.width, qrCanvas.height);
-      qctx.fillStyle = pal.ink;
+      qctx.fillStyle = qrInk;
       for (var rr = 0; rr < count; rr++) {
         for (var cc = 0; cc < count; cc++) {
           if (qr.isDark(rr, cc)) {
@@ -344,7 +345,7 @@
       oy = y + (size - drawn) / 2;
       ctx.fillStyle = pal.qrInner;
       ctx.fillRect(ox, oy, drawn, drawn);
-      ctx.fillStyle = pal.ink;
+      ctx.fillStyle = qrInk;
       for (var r = 0; r < count; r++) {
         for (var c = 0; c < count; c++) {
           if (qr.isDark(r, c)) {
