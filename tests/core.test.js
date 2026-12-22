@@ -118,5 +118,47 @@ const themes = globalThis.ShuxiaThemes;
   assert.strictEqual(themes.audio('birthday', 'autumn').enabled, false);
   assert.strictEqual(themes.normalizeStyleId('birthday', 'winter'), 'spring');
 
+  // 布置模式 helpers: layout is local-only, keyed by theme:style, and validated.
+  const decor = require('../js/decor.js');
+  const treeTheme = themes.get('christmas', 'tree');
+  const lanternTheme = themes.get('newyear', 'lantern');
+  const decorTree = { id: 'tx_decor', decor: {} };
+  assert.strictEqual(decor.styleKey(treeTheme), 'christmas:tree');
+  assert.strictEqual(decor.styleKey(lanternTheme), 'newyear:lantern');
+  assert.strictEqual(decor.styleKey(spring), 'birthday:spring');
+  assert.deepStrictEqual(decor.bounds(treeTheme), { minX: 10, maxX: 90, minY: 18, maxY: 88 });
+  assert.deepStrictEqual(decor.layoutFor(decorTree, treeTheme), { positions: {}, extras: [] });
+  assert.strictEqual(decor.hasLayout(decor.layoutFor(decorTree, treeTheme)), false);
+  assert.deepStrictEqual(decor.setPosition(decorTree, treeTheme, 'tm_a', 2, 120), { x: 10, y: 88 });
+  assert.deepStrictEqual(decor.layoutFor(decorTree, treeTheme).positions.tm_a, { x: 10, y: 88 });
+  assert.strictEqual(decor.hasLayout(decor.layoutFor(decorTree, treeTheme)), true);
+  assert.deepStrictEqual(decor.setPosition(decorTree, spring, 'tm_s', 120, -5), { x: 92, y: 8 });
+  assert.deepStrictEqual(decor.layoutFor(decorTree, spring).positions, { tm_s: { x: 92, y: 8 } });
+  assert.strictEqual(decor.layoutFor(decorTree, treeTheme).positions.tm_s, undefined);
+  const firstExtra = decor.addExtra(decorTree, treeTheme, 'star');
+  assert.ok(firstExtra && firstExtra.id.indexOf('dc_') === 0);
+  assert.strictEqual(decor.layoutFor(decorTree, treeTheme).extras.length, 1);
+  assert.deepStrictEqual(decor.moveExtra(decorTree, treeTheme, firstExtra.id, 50, 50), { x: 50, y: 50 });
+  for (let i = 0; i < 50; i++) decor.addExtra(decorTree, treeTheme, 'ball');
+  assert.strictEqual(decor.layoutFor(decorTree, treeTheme).extras.length, decor.MAX_EXTRAS);
+  assert.strictEqual(decor.addExtra(decorTree, treeTheme, 'ball'), null);
+  assert.strictEqual(decor.removeExtra(decorTree, treeTheme, firstExtra.id), true);
+  assert.strictEqual(decor.layoutFor(decorTree, treeTheme).extras.some(function (e) { return e.id === firstExtra.id; }), false);
+  decor.clearExtras(decorTree, treeTheme);
+  assert.strictEqual(decor.layoutFor(decorTree, treeTheme).extras.length, 0);
+  assert.strictEqual(decor.hasLayout(decor.layoutFor(decorTree, treeTheme)), true);
+  decor.clearPositions(decorTree, treeTheme);
+  assert.strictEqual(decor.hasLayout(decor.layoutFor(decorTree, treeTheme)), false);
+  decor.reset(decorTree, spring);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(decorTree.decor, 'birthday:spring'), false);
+  const dirty = decor.normalizeLayout({
+    positions: { bad: { x: 'a', y: 3 }, good: { x: 50, y: 50 } },
+    extras: [{ id: 'x', kind: '<script>', x: 1, y: 1 }, { id: 'ok', kind: 'star', x: 20, y: 20 }]
+  }, treeTheme);
+  assert.deepStrictEqual(Object.keys(dirty.positions), ['good']);
+  assert.strictEqual(dirty.extras.length, 1);
+  assert.strictEqual(dirty.extras[0].kind, 'star');
+  assert.strictEqual(decor.removeExtra(decorTree, treeTheme, 'nope'), false);
+
   console.log('core tests OK; max field length =', maxMsg.field.length, '; sourceCode =', sourceCode);
 })().catch((err) => { console.error(err); process.exit(1); });

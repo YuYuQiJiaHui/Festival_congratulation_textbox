@@ -103,12 +103,16 @@
       '<g class="tree-star"><circle cx="200" cy="44" r="31" fill="url(#starGlow)"/><use href="#orn-' + starId + '" x="170" y="14" width="60" height="60"></use></g>' +
       '</svg>';
   }
-  function render(items, theme) {
+  function render(items, theme, options) {
     theme = theme || Themes.current();
     var tree = theme.tree || {};
     var fallback = Themes.get(Themes.DEFAULT_ID).tree;
     var slots = (Array.isArray(tree.slots) && tree.slots.length) ? tree.slots : fallback.slots;
     var itemOrder = (Array.isArray(tree.itemOrder) && tree.itemOrder.length) ? tree.itemOrder : fallback.itemOrder;
+    var decor = (options && options.decor) || {};
+    var positions = (decor.positions && typeof decor.positions === 'object') ? decor.positions : {};
+    var extras = Array.isArray(decor.extras) ? decor.extras : [];
+    var allowed = themeOrnaments(theme);
     var strings = [];
     var ornaments = '';
     function addString(x, y, size) {
@@ -127,6 +131,11 @@
       var cycle = Math.floor(index / orderLen);
       var x = slot[0] + (cycle > 0 ? ((cycle % 2 === 0 ? 1 : -1) * 8 * cycle) : 0);
       var y = slot[1] + (cycle > 0 ? Math.min(14, 5 * cycle) : 0);
+      var manual = positions[item.id];
+      if (manual && typeof manual.x === 'number' && typeof manual.y === 'number' && isFinite(manual.x) && isFinite(manual.y)) {
+        x = manual.x * 4;
+        y = manual.y * 5.2;
+      }
       x = Math.max(38, Math.min(362, x));
       y = Math.max(92, Math.min(460, y));
       var size = index >= 24 ? 'tiny' : (items.length > 12 ? 'small' : '');
@@ -136,6 +145,16 @@
       ornaments += '<button type="button" class="ornament' + (item.sealed ? ' is-sealed' : '') + (size ? ' ' + size : '') + '" style="' + ornStyle(x, y) + '" ' +
         'data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" ' +
         'aria-label="' + esc(label) + '">' + ornSvg(item.ornament, '', theme) + '</button>';
+    });
+    extras.forEach(function (extra) {
+      if (!extra || allowed.indexOf(extra.kind) === -1) return;
+      var ex = Number(extra.x), ey = Number(extra.y);
+      if (!isFinite(ex) || !isFinite(ey)) return;
+      ex = Math.max(2, Math.min(98, ex));
+      ey = Math.max(2, Math.min(98, ey));
+      ornaments += '<span class="ornament deco deco-extra" style="--x:' + ex.toFixed(2) + '%;--y:' + ey.toFixed(2) + '%" ' +
+        'data-deco-id="' + esc(extra.id) + '" data-deco-kind="' + esc(extra.kind) + '" aria-hidden="true">' +
+        ornSvg(extra.kind, '', theme) + '</span>';
     });
     var stringHtml = strings.length ? '<svg class="tree-strings" viewBox="0 0 400 520" aria-hidden="true">' + strings.join('') + '</svg>' : '';
     return '<div class="tree-stage">' + treeSvgHtml(theme) + stringHtml + ornaments + '</div>';

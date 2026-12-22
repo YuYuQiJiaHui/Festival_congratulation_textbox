@@ -75,13 +75,21 @@
     return { x: x, y: y, s: s, r: r, dur: dur, delay: delay, kind: kind };
   }
 
-  function render(items, theme) {
+  function render(items, theme, options) {
     items = Array.isArray(items) ? items : [];
     var allowed = allowedOrnaments(theme);
     var root = (theme && theme.assetsRoot) || 'assets/themes/birthday/';
+    var decor = (options && options.decor) || {};
+    var positions = (decor.positions && typeof decor.positions === 'object') ? decor.positions : {};
+    var extras = Array.isArray(decor.extras) ? decor.extras : [];
     var pieces = [];
     items.forEach(function (item, idx) {
       var p = place(item, idx, allowed);
+      var manual = positions[item.id];
+      if (manual && typeof manual.x === 'number' && typeof manual.y === 'number' && isFinite(manual.x) && isFinite(manual.y)) {
+        p.x = Math.max(5, Math.min(95, manual.x));
+        p.y = Math.max(5, Math.min(95, manual.y));
+      }
       var style = '--x:' + p.x.toFixed(2) + '%;--y:' + p.y.toFixed(2) + '%;--s:' + p.s.toFixed(2) +
         ';--r:' + p.r.toFixed(1) + 'deg;--dur:' + p.dur.toFixed(2) + 's;--delay:' + p.delay.toFixed(2) + 's';
       var name = item.name || '匿名朋友';
@@ -90,6 +98,22 @@
         '<button type="button" class="birthday-item spring-item spring-butterfly-item orn-' + esc(p.kind) + (item.sealed ? ' is-sealed' : '') + '" ' +
         'style="' + style + '" data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" ' +
         'aria-label="' + esc(label) + '"><span class="spring-mark">' + ornSvg(p.kind) + '</span></button>'
+      );
+    });
+    extras.forEach(function (extra, idx) {
+      if (!extra || allowed.indexOf(extra.kind) === -1) return;
+      var ex = Number(extra.x), ey = Number(extra.y);
+      if (!isFinite(ex) || !isFinite(ey)) return;
+      ex = Math.max(2, Math.min(98, ex));
+      ey = Math.max(2, Math.min(98, ey));
+      var s = 0.62 + (idx % 3) * 0.05;
+      var r = (idx % 2 ? 1 : -1) * 8;
+      var style = '--x:' + ex.toFixed(2) + '%;--y:' + ey.toFixed(2) + '%;--s:' + s.toFixed(2) +
+        ';--r:' + r + 'deg;--dur:' + (6.1 + (idx % 5) * 0.4).toFixed(2) + 's;--delay:-' + (idx * 0.7).toFixed(2) + 's';
+      pieces.push(
+        '<span class="birthday-item birthday-deco deco-extra spring-item orn-' + esc(extra.kind) + '" style="' + style + '" ' +
+        'data-deco-id="' + esc(extra.id) + '" data-deco-kind="' + esc(extra.kind) + '" aria-hidden="true">' +
+        '<span class="spring-mark">' + ornSvg(extra.kind) + '</span></span>'
       );
     });
     return '<div class="birthday-stage birthday-spring-stage">' +

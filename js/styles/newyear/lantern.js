@@ -85,6 +85,17 @@
     return sa - sb;
   });
 
+  function nearestSlot(x, y) {
+    var best = SLOTS[SLOTS.length - 1];
+    var bestScore = Infinity;
+    SLOTS.forEach(function (s) {
+      var score = Math.abs(s.x - x) * 0.25 + Math.abs(s.y - y);
+      if (Math.abs(x - 200) > s.half) score += 1000;
+      if (score < bestScore) { bestScore = score; best = s; }
+    });
+    return best;
+  }
+
   function lanternSvg(skin, extra) {
     return '<svg class="lantern-art" viewBox="0 0 72 100" aria-hidden="true">' +
       '<line x1="36" y1="0" x2="36" y2="17" stroke="rgba(242,196,123,0.55)" stroke-width="1.4"/>' +
@@ -176,8 +187,12 @@
       '</div>';
   }
 
-  function render(items, theme) {
+  function render(items, theme, options) {
     items = Array.isArray(items) ? items : [];
+    var decor = (options && options.decor) || {};
+    var positions = (decor.positions && typeof decor.positions === 'object') ? decor.positions : {};
+    var extras = Array.isArray(decor.extras) ? decor.extras : [];
+    var allowed = allowedOrnaments(theme);
     var occupied = {};
     for (var i = 0; i < items.length; i++) {
       var slot = ITEM_SLOTS[i % ITEM_SLOTS.length];
@@ -196,6 +211,12 @@
         var k = cycle;
         entry.x = Math.max(24, Math.min(376, slot.x + ((k % 2 ? 1 : -1) * (k * 7))));
         entry.y = Math.max(190, Math.min(474, slot.y - (k * 6)));
+      }
+      var manual = positions[items[i].id];
+      if (manual && typeof manual.x === 'number' && typeof manual.y === 'number' && isFinite(manual.x) && isFinite(manual.y)) {
+        entry.x = Math.max(16, Math.min(384, manual.x * 4));
+        entry.y = Math.max(80, Math.min(496, manual.y * 5.2));
+        entry.slot = nearestSlot(entry.x, entry.y);
       }
       items[i].__lanternEntry = entry;
     }
@@ -216,6 +237,25 @@
           'style="--x:' + (e.x / 4).toFixed(2) + '%;--y:' + (e.y / 5.2).toFixed(2) + '%;--w:' + w.toFixed(1) + '%;--s:' + s.scale.toFixed(2) + ';--sway:' + s.sway.toFixed(2) + 'px" ' +
           'data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" aria-label="' + esc(label) + '">' +
           lanternSvg(skin.skin) + '</button>'
+      });
+    });
+    extras.forEach(function (extra) {
+      if (!extra || allowed.indexOf(extra.kind) === -1) return;
+      var ex = Number(extra.x), ey = Number(extra.y);
+      if (!isFinite(ex) || !isFinite(ey)) return;
+      ex = Math.max(2.5, Math.min(97.5, ex));
+      ey = Math.max(2.5, Math.min(97.5, ey));
+      var cx = ex * 4, cy = ey * 5.2;
+      var s = nearestSlot(cx, cy);
+      var w = (s.width + Math.min(1.5, Math.abs(cx - s.x) * 0.012)) * 0.86;
+      var scale = s.scale * 0.86;
+      entryList.push({ row: s.row, x: cx, y: cy, width: w, scale: scale });
+      pieceHtml.push({
+        depth: s.depth - 0.005,
+        html: '<span class="lantern-item lantern-deco deco-extra orn-' + esc(extra.kind) + ' depth-' + depthClass(s.depth) + '" ' +
+          'style="--x:' + ex.toFixed(2) + '%;--y:' + ey.toFixed(2) + '%;--w:' + w.toFixed(1) + '%;--s:' + scale.toFixed(2) + ';--sway:' + (s.sway * 0.85).toFixed(2) + 'px" ' +
+          'data-deco-id="' + esc(extra.id) + '" data-deco-kind="' + esc(extra.kind) + '" aria-hidden="true">' +
+          lanternSvg(SKINS[extra.kind]) + '</span>'
       });
     });
     pieceHtml.sort(function (a, b) { return a.depth - b.depth; });

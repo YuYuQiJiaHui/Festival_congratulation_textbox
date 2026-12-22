@@ -18,8 +18,9 @@
   var ThemeLoader = window.ShuxiaThemeLoader;
   var Scene = window.ShuxiaScene;
   var Stages = window.ShuxiaStages;
+  var Decor = window.ShuxiaDecor;
 
-  if (!Core || !Store || !Art || !Themes || !ThemeLoader || !Scene || !Stages) {
+  if (!Core || !Store || !Art || !Themes || !ThemeLoader || !Scene || !Stages || !Decor) {
     if (appEl) appEl.innerHTML = '<section class="view-error glass"><h1>脚本没有完整加载</h1><p>请刷新页面；如果仍然失败，请确认所有 js 与 vendor 文件都已随站点一起部署。</p></section>';
     return;
   }
@@ -52,6 +53,8 @@
   var activeCardPackId = '';
   var activeCardEditor = null;
   var pendingDeepImport = null;
+  var decorModeTreeId = '';
+  var decorDrag = null;
 
   function parseRoute() {
     var raw = String(location.hash || '').replace(/^#\/?/, '');
@@ -94,7 +97,8 @@
       flower: '<path d="M12 12c-1.2-2.8-.9-5.4 0-7.5 1 2.1 1.2 4.7 0 7.5zm0 0c2.8-1.2 5.4-.9 7.5 0-2.1 1-4.7 1.2-7.5 0zm0 0c2.8 1.2 4.9 3 6 5-2.6-.4-4.8-1.8-6-5zm0 0c1.2 2.8.9 5.4 0 7.5-1-2.1-1.2-4.7 0-7.5zm0 0c-2.8 1.2-5.4.9-7.5 0 2.1-1 4.7-1.2 7.5 0zm0 0c-2.8-1.2-4.9-3-6-5 2.6.4 4.8 1.8 6 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/>',
       leaf: '<path d="M19.5 4.5C11 4 5 7.8 5 14.2c0 2.4 1.6 4.3 4 4.3 6.2 0 10.2-6.2 10.5-14z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5.5 18.5C8.8 13.7 12.6 10.3 17 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
       book: '<path d="M4 5.5c2.6-.8 5.3-.3 8 1.3 2.7-1.6 5.4-2.1 8-1.3v12c-2.6-.8-5.3-.3-8 1.3-2.7-1.6-5.4-2.1-8-1.3v-12Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.8v12" fill="none" stroke="currentColor" stroke-width="1.5"/>',
-      letter: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+      letter: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+      decor: '<path d="M4 20l4.2-1 10.6-10.6-3.2-3.2L5 15.8 4 20Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.8 7l3.2 3.2M5 15.8l3.2 3.2M15.5 4.5l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'
     };
     var body = icons[name] || '';
     return body ? '<svg class="' + esc(className || 'btn-icon') + '" data-icon="' + esc(name) + '" viewBox="0 0 24 24" aria-hidden="true">' + body + '</svg>' : '';
@@ -411,9 +415,124 @@
     if (!Core.isOrnament(id)) id = 'ball';
     return '<svg' + (cls ? ' class="' + esc(cls) + '"' : '') + ' viewBox="0 0 40 40" aria-hidden="true"><use href="#orn-' + id + '"></use></svg>';
   }
-  function renderStage(items, theme) {
+  function renderStage(items, theme, options) {
     theme = theme || Themes.current();
-    return Stages.render(items, theme);
+    return Stages.render(items, theme, options || {});
+  }
+
+  // ---------------------------------------------------------------------------
+  // 布置模式：树主在本机安排挂饰的位置（不改信、密钥或拆封时间）
+  // ---------------------------------------------------------------------------
+  function decorPanelHtml(tree, theme, layout) {
+    var cp = (theme && theme.copy) || {};
+    var objectWord = cp.objectWord || '树';
+    var w = themeWords();
+    var allowed = themeOrnaments(theme);
+    var extras = layout.extras || [];
+    var positionedCount = Object.keys(layout.positions || {}).length;
+    var palette = allowed.map(function (kind) {
+      return '<button class="decor-chip" type="button" data-action="add-deco" data-tree-id="' + esc(tree.id) + '" data-kind="' + esc(kind) + '">' +
+        ornSvg(kind, '', theme) + esc(Core.ornamentLabel(kind)) + '</button>';
+    }).join('');
+    var rows = extras.map(function (extra) {
+      var label = Core.ornamentLabel(extra.kind);
+      return '<li class="decor-extra-row">' + ornSvg(extra.kind, '', theme) + '<span>' + esc(label) + '</span>' +
+        '<button class="decor-remove" type="button" aria-label="收走这枚' + esc(label) + '" data-action="remove-deco" data-tree-id="' + esc(tree.id) + '" data-deco-id="' + esc(extra.id) + '">×</button></li>';
+    }).join('');
+    if (!rows) {
+      rows = '<li class="decor-empty">还没有自己放的挂饰。点上面的挂饰，它会出现在舞台上，再拖到喜欢的位置。</li>';
+    }
+    var hasAny = Decor.hasLayout(layout);
+    return '<section class="panel glass decor-panel" aria-label="布置模式">' +
+      '<p class="eyebrow">布置模式 · 只在这台设备上</p>' +
+      '<h2>把' + esc(objectWord) + '摆成你的样子</h2>' +
+      '<p class="decor-lead">直接拖动舞台上的挂饰换位置，松手即保存。' + esc(w.letter) + '、密钥和拆封时间都不会动。</p>' +
+      '<div class="decor-block"><span class="decor-sub">自己加挂饰 · ' + extras.length + ' / ' + Decor.MAX_EXTRAS + '</span>' +
+        '<div class="decor-palette">' + palette + '</div></div>' +
+      '<div class="decor-block"><span class="decor-sub">你放的挂饰</span><ul class="decor-extras">' + rows + '</ul></div>' +
+      '<div class="decor-block"><span class="decor-sub">整理</span><div class="decor-actions">' +
+        '<button class="btn btn-primary btn-small" type="button" data-action="exit-decorate">布置好了</button>' +
+        (positionedCount ? '<button class="btn btn-ghost btn-small" type="button" data-action="auto-decor-positions" data-tree-id="' + esc(tree.id) + '">挂饰回到自动位置</button>' : '') +
+        (extras.length ? '<button class="btn btn-text btn-small" type="button" data-action="clear-decor-extras" data-tree-id="' + esc(tree.id) + '">收走自己加的挂饰</button>' : '') +
+        (hasAny ? '<button class="btn btn-text btn-small danger" type="button" data-action="reset-deco" data-tree-id="' + esc(tree.id) + '">恢复默认布置</button>' : '') +
+      '</div></div>' +
+      '<p class="hint">换主题时，每个主题的布置分开保存；切回来还在。' + esc(w.letter) + '和密钥不会因为布置而改变。</p>' +
+      '</section>';
+  }
+
+  async function saveDecorDrag(drag) {
+    var tree = await Store.getTree(drag.treeId);
+    if (!tree) { toast('找不到这棵树。', true); return; }
+    if (drag.kind === 'message') Decor.setPosition(tree, drag.theme, drag.id, drag.x, drag.y);
+    else Decor.moveExtra(tree, drag.theme, drag.id, drag.x, drag.y);
+    await Store.putTree(tree);
+    if (decorModeTreeId !== drag.treeId) return;
+    if (decorDrag) return;
+    renderRoute({ keepScroll: true });
+  }
+  function onDecorPointerDown(e) {
+    if (!decorModeTreeId) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    if (modalRoot && !modalRoot.hidden) return;
+    var panel = appEl.querySelector('.tree-panel.is-decorating');
+    if (!panel) return;
+    var hit = e.target.closest ? e.target.closest('[data-message-id], [data-deco-id]') : null;
+    if (!hit || !panel.contains(hit)) return;
+    var stage = hit.closest('.tree-stage, .lantern-field, .birthday-field');
+    if (!stage) return;
+    var rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var ox = parseFloat(hit.style.getPropertyValue('--x'));
+    var oy = parseFloat(hit.style.getPropertyValue('--y'));
+    if (!isFinite(ox) || !isFinite(oy)) return;
+    var isMessage = hit.hasAttribute('data-message-id');
+    decorDrag = {
+      el: hit, treeId: decorModeTreeId, kind: isMessage ? 'message' : 'extra',
+      id: isMessage ? hit.getAttribute('data-message-id') : hit.getAttribute('data-deco-id'),
+      theme: Themes.current(), rect: rect, pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY, originX: ox, originY: oy, x: ox, y: oy, moved: false
+    };
+    hit.classList.add('is-dragging');
+    try { hit.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    e.preventDefault();
+  }
+  function onDecorPointerMove(e) {
+    var drag = decorDrag;
+    if (!drag) return;
+    if (drag.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+    var dx = (e.clientX - drag.startX) / drag.rect.width * 100;
+    var dy = (e.clientY - drag.startY) / drag.rect.height * 100;
+    if (!drag.moved && Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) return;
+    drag.moved = true;
+    var box = Decor.bounds(drag.theme);
+    var nx = Math.max(box.minX, Math.min(box.maxX, drag.originX + dx));
+    var ny = Math.max(box.minY, Math.min(box.maxY, drag.originY + dy));
+    drag.x = Math.round(nx * 10) / 10;
+    drag.y = Math.round(ny * 10) / 10;
+    drag.el.style.setProperty('--x', drag.x.toFixed(2) + '%');
+    drag.el.style.setProperty('--y', drag.y.toFixed(2) + '%');
+    e.preventDefault();
+  }
+  function onDecorPointerUp(e) {
+    var drag = decorDrag;
+    if (!drag) return;
+    if (drag.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+    decorDrag = null;
+    drag.el.classList.remove('is-dragging');
+    try { if (drag.el.releasePointerCapture) drag.el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    if (!drag.moved) return;
+    saveDecorDrag(drag).catch(function (err) {
+      toast(errMsg(err), true);
+      renderRoute({ keepScroll: true });
+    });
+  }
+  function onDecorPointerCancel() {
+    var drag = decorDrag;
+    if (!drag) return;
+    decorDrag = null;
+    drag.el.classList.remove('is-dragging');
+    drag.el.style.setProperty('--x', drag.originX.toFixed(2) + '%');
+    drag.el.style.setProperty('--y', drag.originY.toFixed(2) + '%');
   }
 
   // ---------------------------------------------------------------------------
@@ -794,6 +913,8 @@
     document.title = tree.treeName + ' · ' + (cp.brand || '树下');
     var now = Date.now();
     var sealedNow = now < tree.revealAt;
+    var isDecorating = decorModeTreeId === tree.id;
+    var layout = Decor.layoutFor(tree, theme);
     var stageItems = items.map(function (item) {
       return { id: item.id, treeId: tree.id, name: item.name, ornament: item.ornament, sealed: sealedNow };
     });
@@ -821,11 +942,15 @@
             '<button class="btn btn-ghost btn-small btn-scene" type="button" data-action="open-switch-theme" data-tree-id="' + esc(tree.id) + '">' + iconSvg('book') + '换主题</button>' +
             '<button class="btn btn-ghost btn-small btn-scene" type="button" data-action="open-share" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '邀请朋友</button>' +
             '<button class="btn btn-ghost btn-small btn-scene" type="button" data-action="open-import" data-tree-id="' + esc(tree.id) + '">' + iconSvg('letter') + '导入回信</button>' +
+            (isDecorating
+              ? '<span class="decor-badge">布置中</span>'
+              : '<button class="btn btn-ghost btn-small btn-scene" type="button" data-action="enter-decorate" data-tree-id="' + esc(tree.id) + '">' + iconSvg('decor') + '布置</button>') +
           '</div>' +
         '</div>' +
         '<div class="tree-layout">' +
-          '<section class="tree-panel glass">' + renderStage(stageItems, theme) + '<p class="tree-caption">' + esc(cp.stageCaption || '点击挂饰，读一封信') + '</p></section>' +
+          '<section class="tree-panel glass' + (isDecorating ? ' is-decorating' : '') + '">' + renderStage(stageItems, theme, { decor: layout }) + '<p class="tree-caption">' + esc(isDecorating ? '按住挂饰拖动，松手即保存' : (cp.stageCaption || '点击挂饰，读一封信')) + '</p></section>' +
           '<div class="tree-side">' +
+            (isDecorating ? decorPanelHtml(tree, theme, layout) : '') +
             '<section class="panel glass">' +
               '<p class="eyebrow">' + esc(cp.ownerEyebrow || '你的树') + '</p>' +
               '<h1>' + esc(tree.treeName) + '</h1>' +
@@ -2351,6 +2476,81 @@
         openImportModal(tree); return;
       }
       case 'open-letter': await handleOpenLetter(el.getAttribute('data-tree-id'), el.getAttribute('data-message-id')); return;
+      case 'enter-decorate': {
+        var decoTree = await Store.getTree(el.getAttribute('data-tree-id'));
+        if (!decoTree) { toast('找不到这棵树。', true); return; }
+        decorModeTreeId = decoTree.id;
+        renderRoute({ keepScroll: true });
+        return;
+      }
+      case 'exit-decorate': {
+        decorModeTreeId = '';
+        renderRoute({ keepScroll: true });
+        return;
+      }
+      case 'add-deco': {
+        var decoAddTree = await Store.getTree(el.getAttribute('data-tree-id'));
+        if (!decoAddTree) { toast('找不到这棵树。', true); return; }
+        var decoAddTheme = Themes.current();
+        var decoKind = el.getAttribute('data-kind');
+        if (themeOrnaments(decoAddTheme).indexOf(decoKind) === -1) { toast('这枚挂饰不属于现在的主题。', true); return; }
+        if (!Decor.addExtra(decoAddTree, decoAddTheme, decoKind)) { toast('自己加的挂饰已经放满了（最多 ' + Decor.MAX_EXTRAS + ' 枚）。', true); return; }
+        await Store.putTree(decoAddTree);
+        if (decorModeTreeId !== decoAddTree.id) return;
+        renderRoute({ keepScroll: true });
+        return;
+      }
+      case 'remove-deco': {
+        var decoRmTree = await Store.getTree(el.getAttribute('data-tree-id'));
+        if (!decoRmTree) { toast('找不到这棵树。', true); return; }
+        Decor.removeExtra(decoRmTree, Themes.current(), el.getAttribute('data-deco-id'));
+        await Store.putTree(decoRmTree);
+        if (decorModeTreeId !== decoRmTree.id) return;
+        renderRoute({ keepScroll: true });
+        return;
+      }
+      case 'auto-decor-positions': {
+        var decoAutoTree = await Store.getTree(el.getAttribute('data-tree-id'));
+        if (!decoAutoTree) { toast('找不到这棵树。', true); return; }
+        Decor.clearPositions(decoAutoTree, Themes.current());
+        await Store.putTree(decoAutoTree);
+        if (decorModeTreeId !== decoAutoTree.id) return;
+        renderRoute({ keepScroll: true });
+        toast('挂饰回到自动位置了。');
+        return;
+      }
+      case 'clear-decor-extras': {
+        var decoClearId = el.getAttribute('data-tree-id');
+        openConfirm({
+          title: '收走自己加的挂饰？', confirmText: '收走挂饰',
+          message: '这棵树上你自己加的挂饰会被收走；信、密钥、拆封时间和手动摆好的挂饰位置都还在。',
+          onConfirm: async function () {
+            closeModal(true);
+            var t = await Store.getTree(decoClearId);
+            if (t) { Decor.clearExtras(t, Themes.current()); await Store.putTree(t); }
+            toast('自己加的挂饰已经收走。');
+            if (decorModeTreeId === decoClearId) renderRoute({ keepScroll: true });
+            else renderRoute();
+          }
+        });
+        return;
+      }
+      case 'reset-deco': {
+        var decoResetId = el.getAttribute('data-tree-id');
+        openConfirm({
+          title: '恢复默认布置？', confirmText: '恢复默认',
+          message: '这棵树在现在的主题里的手动位置和自己加的挂饰都会清掉，回到默认的样子。信、密钥和拆封时间不受影响。',
+          onConfirm: async function () {
+            closeModal(true);
+            var t = await Store.getTree(decoResetId);
+            if (t) { Decor.reset(t, Themes.current()); await Store.putTree(t); }
+            toast('已经恢复默认布置。');
+            if (decorModeTreeId === decoResetId) renderRoute({ keepScroll: true });
+            else renderRoute();
+          }
+        });
+        return;
+      }
       case 'delete-tree': {
         var treeId = el.getAttribute('data-tree-id');
         var treeToDelete = await Store.getTree(treeId);
@@ -2508,16 +2708,21 @@
   // ---------------------------------------------------------------------------
   // Routing + boot
   // ---------------------------------------------------------------------------
-  async function renderRoute() {
+  async function renderRoute(options) {
+    options = options || {};
+    var keepScroll = !!options.keepScroll;
+    var scrollBefore = keepScroll ? (window.pageYOffset || document.documentElement.scrollTop || 0) : 0;
     var seq = ++routeSeq;
     stopTicker();
     closeModal(true);
     posters.clear();
     pendingImport = null;
     activeCardEditor = null;
+    decorDrag = null;
     var route;
     try { route = parseRoute(); }
     catch (e) { appEl.innerHTML = errorView('这页打不开', '地址格式不对。'); return; }
+    if (!(route.name === 'tree' && route.id === decorModeTreeId)) decorModeTreeId = '';
     applyChrome(applySiteTheme());
     appEl.innerHTML = loadingHtml();
     try {
@@ -2541,7 +2746,7 @@
           break;
         }
       }
-      if (seq === routeSeq) window.scrollTo(0, 0);
+      if (seq === routeSeq) window.scrollTo(0, keepScroll ? scrollBefore : 0);
     } catch (e) {
       if (seq !== routeSeq) return;
       var we = themeWords();
@@ -2553,6 +2758,10 @@
   function startApp() {
     initSnow();
     document.addEventListener('click', function (e) {
+      if (decorModeTreeId) {
+        var decorHit = e.target.closest ? e.target.closest('.tree-panel.is-decorating [data-message-id], .tree-panel.is-decorating [data-deco-id]') : null;
+        if (decorHit) { e.preventDefault(); return; }
+      }
       var brandClicked = e.target.closest ? e.target.closest('.brand') : null;
       if (brandClicked && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && parseRoute().name === 'home') {
         e.preventDefault();
@@ -2570,6 +2779,10 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !modalRoot.hidden) closeModal();
     });
+    document.addEventListener('pointerdown', onDecorPointerDown);
+    document.addEventListener('pointermove', onDecorPointerMove, { passive: false });
+    document.addEventListener('pointerup', onDecorPointerUp);
+    document.addEventListener('pointercancel', onDecorPointerCancel);
     window.addEventListener('hashchange', function () { renderRoute(); });
     renderRoute();
   }

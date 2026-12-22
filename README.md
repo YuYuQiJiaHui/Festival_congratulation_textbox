@@ -29,6 +29,7 @@
   - **主题懒加载**：首屏只下载当前站点主题的脚本和 CSS；清单在 `js/themes/manifest.json`，由 `js/theme-loader.js` 按 `themeId` / `styleId` 动态加载去重缓存。点击首页品牌打开主题画廊时一次性加载全部主题/样式以渲染实时预览；打开邀请链接、树页、寄件记录或本地存稿时才加载对应主题。这样后续增加主题不会无限加重首屏。
    - **BGM 只做了接口，尚未接入播放**：主题/样式可声明 `audio: { enabled, src, type, loop, volume, fadeMs, title, credit, license }`，由 `js/themes.js` 校验并归一化。`src` 只接受 `assets/` 下的本地相对路径，默认 `enabled:false`、`src:''`、音量 `0.35`、淡入淡出 `600ms`；`enabled` 只表示已配置可用音轨，不代表自动播放。当前页面不创建 `<audio>`、不请求音频文件、不显示声音按钮，也不会把 BGM 写进贺卡或二维码。后续接入时需由用户手势触发、默认关闭并带授权说明。
   主题素材位于 `assets/themes/`，通用素材位于 `assets/common/`；`assets/registry.json` 登记每个素材包文件夹里的 `pack.json`（`id`、`label`、`items`，每项有 `file`/`w`/`h` 或 `source:"emoji"`/`emoji`）。新增素材包只需新建文件夹、写 `pack.json` 并在注册表里加一行，不用改 JS；卡片编辑器用素材的 `pack id + asset id` 记录，文件路径相对该 `pack.json` 所在文件夹解析。首页、场景、舞台和海报均由当前主题+样式驱动。全部是本地 SVG、CSS 与少量已审核的装饰 emoji（仅 `aria-hidden` 装饰用途，不承担按钮或正文信息），没有外链。
+- **布置模式（树主本机）**：树页右上角点「布置」进入。树主可以拖动每一封信生成的挂饰换位置（松手即存），也能从当前主题的挂饰里再放最多 24 个纯装饰挂饰，拖到喜欢的位置或收走；「挂饰回到自动位置」只清手动位置，「恢复默认布置」清掉当前主题+样式的整套布置。布置按 `themeId:styleId` 分开保存，切主题再切回来还在；换主题不会动密钥、已有的信和拆封时间。布置位置存在本地树记录的 `decor` 字段里，随加密备份一起走，但不会进入密文字段、邀请 token 或贺卡，也不会跨设备同步。
 
 ## 重要边界
 
@@ -109,16 +110,20 @@ node tests/core.test.js
 # 1. python -m http.server 8787 --bind 127.0.0.1
 # 2. 以 --headless=new --remote-debugging-port=9333 启动 Edge/Chromium
 node tests/browser-smoke.mjs
+# 可选：布置模式的真实浏览器冒烟测试（需要同样的服务和 CDP 浏览器）
+node tests/decor-smoke.mjs
 # 可用环境变量 CDP_URL、APP_URL 覆盖默认地址
 ```
 
 浏览器测试会覆盖：无需邀请直接写本地存稿并刷新保留 → 贴纸选择与保存 → 首页加载与首屏懒加载（只加载当前主题，未加载 `qrcode`/`jsQR`）→ 主题基础回退 → 场景/首页装饰/场景按钮从本地素材渲染 → 种树 → 邀请链接/海报生成时才按需加载 `qrcode` → 朋友从邀请进入写一封、存稿、封口并生成贺卡 → 结果页贴/撕贴纸、拖动与缩放（局部更新，不整页重绘、不跳滚动）→ 贺卡编辑器切换长宽比、修改底色、按素材包添加自由美术装饰并拖动、刷新后保留 → 二维码图片导入时才按需加载 `jsQR`（封存时确认页不显示正文）→ 密文字段导入 → 重复导入拒绝 → 未到拆封时刻只能看到封存提示、没有提前拆开入口 → 到点后自动解封可读正文 → 宣传海报 → 加密备份导出 → 在全新浏览器上下文中恢复备份 → 首页点击品牌打开主题画廊时按需加载全部主题/样式并切换后刷新仍保留 → 创建弹窗继承当前主题且不再有主题/样式下拉框、默认拆封时间正确 → `newyear` 主题创建灯河树（灯笼阵舞台、场景新素材、木杆与 emoji 装饰，空舞台不预挂灯笼）→ 灯河邀请/写信/贺卡结果页保持主题与品牌 → 已有树通过主题画廊切换主题/样式时不改变密钥和拆封时刻 → 贴纸/自由素材图层顺序可置底、置顶并保持局部更新、不跳滚动 → 首页卡片按当前主题隔离、品牌图标与 favicon 跟随主题 icons、音频接口已声明但未连接 → `birthday` 主题画廊显示 spring/autumn 两个样式 → spring 样式创建岁时生日页（蓝天风筝与花海蝴蝶舞台、春森系本地素材、图标与 favicon、默认立即拆封，空舞台不预挂蝴蝶，挂饰仅蝴蝶款式）→ autumn 样式创建银杏树舞台、空舞台不预挂银杏叶，写信页挂饰仅银杏叶款式 → 打开生日贺卡二维码深链后在树主端弹出导入确认并可挂上一枚银杏叶 → 生日舞台可用假信件验证：春季蝴蝶位置按信件 id 确定性随机、刷新一致、同时只渲染真实信件 → 首页加载后从可编辑的 `assets/registry.json` + 各 `pack.json` 读出全部素材包（含通用挂饰和 emoji）并解析文件夹相对路径（当前共 32 项）。测试产物写到 `tests/artifacts/`（已 gitignore）。
 
+布置模式的浏览器测试单独在 `tests/decor-smoke.mjs`（产物写到 `tests/artifacts-decor/`，已 gitignore，共 13 项检查）：建树后挂上两封信 → 进入布置模式看到当前主题的挂饰面板 → 拖动一枚信件挂饰并刷新确认位置已保存 → 从面板添加装饰、拖动、收走 → 挂饰回到自动位置 → 确认后恢复默认布置 → 退出布置模式并刷新后装饰还在 → 依次切到灯河、春季、秋季三个样式各添加一枚装饰且互不污染 → 切回圣诞仍保留自己的布置和两封信。`tests/core.test.js` 另含 `decor.js` 的纯函数断言（边界、按样式隔离、增删、上限、脏数据清理）。
+
 ## 目录
 
 ```
 index.html                 页面骨架、CSP、共享 SVG 挂饰/品牌定义
-styles/                    按用途拆分的样式：base / home / scene / components / tree / forms / result / overlays / motion / responsive
+styles/                    按用途拆分的样式：base / home / scene / components / tree / forms / result / overlays / motion / responsive / decor
 styles/themes/newyear.css  灯河主题的样式覆盖
 styles/themes/birthday.css 生日 / 岁时主题的浅色样式覆盖与春秋舞台样式
 styles/theme-picker.css    主题画廊卡片与预览样式
@@ -131,6 +136,7 @@ js/themes/christmas.js     圣诞夜主题包
 js/themes/newyear.js       灯火夜 / 灯河主题包
 js/themes/birthday.js      生日 / 岁时主题包（spring / autumn）
 js/stages.js               舞台渲染器注册表
+js/decor.js                布置模式的纯逻辑（位置、挂饰、边界、校验）
 js/styles/christmas/tree.js  圣诞树舞台
 js/styles/newyear/lantern.js 千灯阵（纵深灯笼阵）舞台
 js/styles/birthday/spring.js 春日森系花海蝴蝶舞台
@@ -149,6 +155,7 @@ vendor/jsQR.js             jsQR 1.4.0（Apache-2.0）
 vendor/*.LICENSE.txt       第三方许可文本
 tests/core.test.js         Node 核心逻辑测试
 tests/browser-smoke.mjs    可选 CDP 浏览器端到端测试
+tests/decor-smoke.mjs      可选 CDP 浏览器端到端测试：布置模式
 LICENSE                    GPL-3.0-or-later
 ```
 

@@ -37,22 +37,48 @@
     return '<svg class="birthday-orn-svg" viewBox="0 0 40 40" aria-hidden="true"><use href="#orn-' + esc(id) + '"></use></svg>';
   }
 
-  function render(items, theme) {
+  function render(items, theme, options) {
     items = Array.isArray(items) ? items : [];
     var allowed = allowedOrnaments(theme);
     var root = (theme && theme.assetsRoot) || 'assets/themes/birthday/';
+    var decor = (options && options.decor) || {};
+    var positions = (decor.positions && typeof decor.positions === 'object') ? decor.positions : {};
+    var extras = Array.isArray(decor.extras) ? decor.extras : [];
     var pieces = [];
     items.forEach(function (item, idx) {
       var slot = SLOTS[idx % SLOTS.length];
       var kind = (item && item.ornament) || allowed[idx % allowed.length];
       if (allowed.indexOf(kind) === -1) kind = allowed[idx % allowed.length];
-      var style = '--x:' + slot.x + '%;--y:' + slot.y + '%;--s:' + slot.s + ';--r:' + (slot.r || 0) + 'deg';
+      var x = slot.x, y = slot.y;
+      var manual = positions[item.id];
+      if (manual && typeof manual.x === 'number' && typeof manual.y === 'number' && isFinite(manual.x) && isFinite(manual.y)) {
+        x = Math.max(5, Math.min(95, manual.x));
+        y = Math.max(5, Math.min(95, manual.y));
+      }
+      var style = '--x:' + x.toFixed(2) + '%;--y:' + y.toFixed(2) + '%;--s:' + slot.s + ';--r:' + (slot.r || 0) + 'deg';
       var name = item.name || '匿名朋友';
       var label = item.sealed ? '一片还封着的银杏叶，来自 ' + name + '，点击查看' : name + ' 的银杏叶，点击拆开';
       pieces.push(
         '<button type="button" class="birthday-item autumn-item autumn-leaf-item orn-' + esc(kind) + (item.sealed ? ' is-sealed' : '') + '" ' +
         'style="' + style + '" data-action="open-letter" data-tree-id="' + esc(item.treeId) + '" data-message-id="' + esc(item.id) + '" ' +
         'aria-label="' + esc(label) + '"><span class="autumn-mark">' + ornSvg(kind) + '</span></button>'
+      );
+    });
+    extras.forEach(function (extra, idx) {
+      if (!extra || allowed.indexOf(extra.kind) === -1) return;
+      var ex = Number(extra.x), ey = Number(extra.y);
+      if (!isFinite(ex) || !isFinite(ey)) return;
+      ex = Math.max(2, Math.min(98, ex));
+      ey = Math.max(2, Math.min(98, ey));
+      var base = SLOTS[idx % SLOTS.length];
+      var s = (base.s || 1) * 0.68;
+      var r = (idx % 2 ? 1 : -1) * 7;
+      var style = '--x:' + ex.toFixed(2) + '%;--y:' + ey.toFixed(2) + '%;--s:' + s.toFixed(2) +
+        ';--r:' + r + 'deg;--dur:' + (6.4 + (idx % 5) * 0.4).toFixed(2) + 's;--delay:-' + (idx * 0.6).toFixed(2) + 's';
+      pieces.push(
+        '<span class="birthday-item birthday-deco deco-extra autumn-item orn-' + esc(extra.kind) + '" style="' + style + '" ' +
+        'data-deco-id="' + esc(extra.id) + '" data-deco-kind="' + esc(extra.kind) + '" aria-hidden="true">' +
+        '<span class="autumn-mark">' + ornSvg(extra.kind) + '</span></span>'
       );
     });
     return '<div class="birthday-stage birthday-autumn-stage">' +

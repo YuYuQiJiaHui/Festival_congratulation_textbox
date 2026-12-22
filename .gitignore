@@ -1,5 +1,6 @@
 # test output and local browser profile/downloads
 tests/artifacts/
+tests/artifacts-decor/
 node_modules/
 *.log
 .DS_Store
