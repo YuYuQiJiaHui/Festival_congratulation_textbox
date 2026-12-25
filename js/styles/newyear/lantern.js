@@ -6,7 +6,7 @@
  * A perspective lantern array: five receding rows, visible cables, suspended
  * strings, timber posts, glow pools and atmospheric haze. Nearer lanterns are
  * larger, sharper and brighter; far ones shrink and fade toward the vanishing
- * point. A few emoji accents are decorative only; all art is local.
+ * point. A few vector spark accents are decorative only; all art is local.
  */
 (function (root) {
   'use strict';
@@ -23,7 +23,9 @@
     sky: { a: '#ffe2a4', b: '#d98e45', cap: '#f5dcab', glow: 'rgba(255, 214, 140, 0.52)', line: 'rgba(117, 70, 27, 0.38)' },
     star: { a: '#ffe7a8', b: '#d7a04d', cap: '#f6dfab', glow: 'rgba(255, 220, 150, 0.50)', line: 'rgba(109, 76, 30, 0.36)' },
     moon: { a: '#e8f1ff', b: '#8fa7cb', cap: '#dbe5f4', glow: 'rgba(190, 215, 255, 0.46)', line: 'rgba(45, 62, 92, 0.36)' },
-    snowflake: { a: '#d6f6f4', b: '#6fa9ad', cap: '#d9efed', glow: 'rgba(180, 239, 236, 0.42)', line: 'rgba(35, 76, 82, 0.36)' }
+    snowflake: { a: '#d6f6f4', b: '#6fa9ad', cap: '#d9efed', glow: 'rgba(180, 239, 236, 0.42)', line: 'rgba(35, 76, 82, 0.36)' },
+    // Unlit lamps: a quiet silhouette so an empty river still reads as a lantern array.
+    ghost: { a: '#26314a', b: '#131b2e', cap: '#665845', glow: 'rgba(255, 192, 120, 0.06)', line: 'rgba(242, 196, 123, 0.28)' }
   };
 
   function allowedOrnaments(theme) {
@@ -178,13 +180,79 @@
       '</svg>';
   }
 
-  function emojiLayer() {
+  function charmSvg(kind) {
+    var i, a, x, y;
+    if (kind === 'firework') {
+      var rays = '';
+      for (i = 0; i < 16; i++) {
+        a = Math.PI * 2 * i / 16;
+        var r1 = i % 2 ? 10 : 12;
+        var r2 = i % 2 ? 22 : 27;
+        rays += '<path d="M' + (32 + Math.cos(a) * r1).toFixed(1) + ' ' + (32 + Math.sin(a) * r1).toFixed(1) +
+          'L' + (32 + Math.cos(a) * r2).toFixed(1) + ' ' + (32 + Math.sin(a) * r2).toFixed(1) + '"/>';
+        if (i % 2 === 0) {
+          rays += '<circle cx="' + (32 + Math.cos(a) * 30).toFixed(1) + '" cy="' + (32 + Math.sin(a) * 30).toFixed(1) + '" r="1.4" fill="currentColor" stroke="none"/>';
+        }
+      }
+      return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+        '<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">' + rays + '</g>' +
+        '<circle cx="32" cy="32" r="2.1" fill="currentColor"/></svg>';
+    }
+    if (kind === 'sparkle') {
+      return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+        '<path d="M32 2C33.6 20 44 30.4 62 32 44 33.6 33.6 44 32 62 30.4 44 20 33.6 2 32 20 30.4 30.4 20 32 2Z" fill="currentColor"/>' +
+        '<circle cx="13" cy="48" r="1.8" fill="currentColor" opacity="0.75"/>' +
+        '<circle cx="52" cy="17" r="1.4" fill="currentColor" opacity="0.65"/></svg>';
+    }
+    if (kind === 'burst') {
+      var spokes = '';
+      for (i = 0; i < 8; i++) {
+        a = Math.PI * 2 * i / 8;
+        x = 32 + Math.cos(a) * 24;
+        y = 32 + Math.sin(a) * 24;
+        spokes += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + 'L' + (32 + Math.cos(a) * 31).toFixed(1) + ' ' + (32 + Math.sin(a) * 31).toFixed(1) + '"/>';
+      }
+      return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+        '<g fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round">' + spokes +
+        '<circle cx="32" cy="32" r="17" stroke-dasharray="1.5 5"/></g>' +
+        '<path d="M32 21l2.8 8.2L43 32l-8.2 2.8L32 43l-2.8-8.2L21 32l8.2-2.8z" fill="currentColor"/></svg>';
+    }
+    if (kind === 'plum') {
+      var petals = '';
+      for (i = 0; i < 5; i++) {
+        a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+        x = 32 + Math.cos(a) * 11;
+        y = 32 + Math.sin(a) * 11;
+        petals += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="8.6"/>';
+      }
+      return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+        '<g fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.05">' + petals + '</g>' +
+        '<circle cx="32" cy="32" r="3.4" fill="currentColor"/>' +
+        '<circle cx="29" cy="29" r="0.9" fill="currentColor"/>' +
+        '<circle cx="35" cy="29" r="0.9" fill="currentColor"/>' +
+        '<circle cx="32" cy="35" r="0.9" fill="currentColor"/></svg>';
+    }
+    return '';
+  }
+
+  function charmLayer() {
     return '<div class="lantern-charms" aria-hidden="true">' +
-      '<span class="lantern-charm charm-firework">🎇</span>' +
-      '<span class="lantern-charm charm-sparkle">✨</span>' +
-      '<span class="lantern-charm charm-lantern">🏮</span>' +
-      '<span class="lantern-charm charm-burst">🎆</span>' +
+      '<span class="lantern-charm charm-firework">' + charmSvg('firework') + '</span>' +
+      '<span class="lantern-charm charm-sparkle">' + charmSvg('sparkle') + '</span>' +
+      '<span class="lantern-charm charm-plum">' + charmSvg('plum') + '</span>' +
+      '<span class="lantern-charm charm-burst">' + charmSvg('burst') + '</span>' +
       '</div>';
+  }
+
+  function ghostLayer(occupiedSlots) {
+    var pieces = [];
+    SLOTS.forEach(function (s) {
+      if (occupiedSlots[s.row + ':' + s.col]) return;
+      pieces.push('<span class="lantern-item lantern-ghost depth-' + depthClass(s.depth) + '" ' +
+        'style="--x:' + (s.x / 4).toFixed(2) + '%;--y:' + (s.y / 5.2).toFixed(2) + '%;--w:' + s.width.toFixed(1) + '%;--s:' + s.scale.toFixed(2) + ';--sway:' + s.sway.toFixed(2) + 'px" ' +
+        'aria-hidden="true">' + lanternSvg(SKINS.ghost) + '</span>');
+    });
+    return '<div class="lantern-ghosts" aria-hidden="true">' + pieces.join('') + '</div>';
   }
 
   function render(items, theme, options) {
@@ -222,11 +290,13 @@
     }
     var pieceHtml = [];
     var entryList = [];
+    var occupiedSlots = {};
     items.forEach(function (item) {
       var e = item.__lanternEntry;
       delete item.__lanternEntry;
       var skin = skinFor(item, theme);
       var s = e.slot;
+      occupiedSlots[s.row + ':' + s.col] = true;
       var name = item.name || '匿名朋友';
       var label = item.sealed ? '一盏还封着的灯，来自 ' + name + '，点击查看' : name + ' 的灯，点击拆开';
       var w = s.width + Math.min(1.5, (e.x - s.x) * 0.02);
@@ -261,9 +331,12 @@
     pieceHtml.sort(function (a, b) { return a.depth - b.depth; });
     return '<div class="lantern-stage">' +
       '<div class="lantern-veil" aria-hidden="true"></div>' +
-      cableLayer(entryList) +
+      cableLayer(entryList.concat(SLOTS.filter(function (s) { return !occupiedSlots[s.row + ':' + s.col]; }).map(function (s) {
+        return { row: s.row, x: s.x, y: s.y, width: s.width, scale: s.scale };
+      }))) +
+      ghostLayer(occupiedSlots) +
       '<div class="lantern-field">' + pieceHtml.map(function (p) { return p.html; }).join('') + '</div>' +
-      emojiLayer() +
+      charmLayer() +
       '<div class="lantern-fog" aria-hidden="true"></div>' +
       '</div>';
   }

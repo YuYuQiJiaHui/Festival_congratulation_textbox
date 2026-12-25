@@ -1,0 +1,44 @@
+/* 树下 · shared tree view layout (used by every theme)
+ * GPL-3.0-or-later. No external fonts, images or network resources.
+ *
+ * This file is linked by index.html BEFORE responsive.css.  The artwork that
+ * is only needed by the Christmas tree lives in styles/tree.css and is loaded
+ * by the christmas theme manifest.
+ */
+.tree-panel { position: relative; overflow: hidden; padding: 28px 18px 18px; }
+.tree-panel::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 22%, rgba(231, 200, 143, 0.11), transparent 52%);
+  pointer-events: none;
+}
+.tree-panel .tree-caption { text-align: center; color: var(--faint); font-size: 11px; letter-spacing: 0.06em; margin: 0 0 4px; }
+
+/* Tree view */
+.tree-layout { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); gap: 20px; align-items: start; }
+.tree-side { display: flex; flex-direction: column; gap: 14px; }
+.panel { padding: 24px; }
+.tree-side h1 { margin: 4px 0 8px; font-size: clamp(30px, 3.4vw, 40px); line-height: 1.2; }
+.owner-line { margin: 0 0 3px; color: var(--gold); font-size: 12px; letter-spacing: 0.04em; }
+.meta { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.countdown-card { margin: 20px 0; padding: 15px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel-dark); }
+.countdown-label { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.1em; }
+.countdown-value { display: block; margin: 5px 0 3px; color: var(--gold-hot); font-family: var(--serif); font-size: 25px; line-height: 1.35; }
+.countdown-note { display: block; color: var(--faint); font-size: 11px; line-height: 1.6; }
+.side-note { margin: 0 0 8px; color: #c6cfc2; font-size: 13px; line-height: 1.8; }
+.side-warning { margin: 10px 0 0; color: #e7b5a8; font-size: 12px; line-height: 1.75; }
+.inbox { margin-top: 40px; }
+.message-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 12px; }
+.letter-card {
+  display: flex; align-items: flex-start; gap: 13px; width: 100%; padding: 16px;
+  text-align: left; color: inherit; font: inherit; cursor: pointer; border-radius: 20px;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.letter-card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.letter-orn { width: 38px; height: 38px; flex: 0 0 38px; display: block; }
+.letter-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.letter-main strong { font-family: var(--serif); font-size: 17px; font-weight: 600; }
+.letter-time { color: var(--muted); font-size: 11px; }
+.letter-excerpt { color: #d5dbcf; font-size: 13px; line-height: 1.65; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.letter-sealed { color: var(--muted); font-size: 12px; line-height: 1.65; }
+.empty-state { padding: 34px 22px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.9; border: 1px dashed var(--line-strong); border-radius: 22px; background: rgba(0, 0, 0, 0.12); }
+.empty-state strong { display: block; margin-bottom: 4px; color: var(--text); font-family: var(--serif); font-size: 19px; font-weight: 600; }

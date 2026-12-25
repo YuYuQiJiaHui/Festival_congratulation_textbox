@@ -936,7 +936,7 @@
       ? '<p class="hint">所有信都还封着。到 ' + esc(Core.formatLocalDateTime(tree.revealAt)) + ' 会自动解封；到点前不会显示正文。</p>' : '';
     var html =
       '<div class="view">' +
-        '<div class="view-top">' +
+        '<div class="view-top tree-view-top">' +
           '<a class="back-link" href="#/">← 我的' + esc(cp.objectWord || '树') + '</a>' +
           '<div class="view-actions">' +
             '<button class="btn btn-ghost btn-small btn-scene" type="button" data-action="open-switch-theme" data-tree-id="' + esc(tree.id) + '">' + iconSvg('book') + '换主题</button>' +

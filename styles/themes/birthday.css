@@ -25,6 +25,8 @@
 [data-theme="birthday"] .side-note,
 [data-theme="birthday"] .hint,
 [data-theme="birthday"] .fine-print { color: var(--muted); }
+[data-theme="birthday"] .side-warning { color: #8a4638; }
+[data-theme="birthday"] .letter-excerpt { color: var(--text); }
 [data-theme="birthday"] .nav-link { color: var(--muted); }
 [data-theme="birthday"] .nav-link:hover { color: var(--gold-hot); background: rgba(163, 105, 74, 0.08); }
 [data-theme="birthday"] .btn-primary.btn-scene,

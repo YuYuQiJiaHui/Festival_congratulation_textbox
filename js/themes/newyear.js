@@ -109,8 +109,8 @@
     ],
     defaultStyle: 'lantern',
     ornaments: ['lantern', 'sky', 'star', 'moon', 'snowflake'],
-    decor: { emoji: ['🎇', '✨', '🏮', '🎆'], images: [] },
-    emoji: { review: 'approved', items: ['🎇', '✨', '🏮', '🎆'] },
+    decor: { images: [] },
+    emoji: { review: 'approved', items: [] },
     snow: {
       enabled: true,
       opacity: 0.50,
